@@ -35,8 +35,22 @@ if not os.path.exists('/opt/shared-apps/runtime.json'):
     with open('/opt/shared-apps/runtime.json', 'wb') as out:
         out.write(base64.b64decode(secret['payload']['data']))
 os.chmod('/opt/shared-apps/runtime.json', 0o600)
+# Extension bundles contain scripts, non-secret settings and secret references.
+extra = meta('instance/attributes/shared-additional-bundle').decode()
+if extra:
+    bucket, key = extra[5:].split('/', 1)
+    url = 'https://storage.googleapis.com/storage/v1/b/' + bucket + '/o/' + quote(key, safe='') + '?alt=media'
+    data = urllib.request.urlopen(urllib.request.Request(url, headers={'Authorization': 'Bearer ' + token})).read()
+    with tarfile.open(fileobj=io.BytesIO(data)) as archive:
+        for member in archive.getmembers():
+            path = os.path.realpath(os.path.join('/opt/shared-apps', member.name))
+            if not path.startswith('/opt/shared-apps/') or not member.isfile():
+                raise ValueError('Unsafe extension bundle member')
+        archive.extractall('/opt/shared-apps')
+
 PY
 cd /opt/shared-apps
+if [[ -f additional-apps.json ]]; then python3 register.py; fi
 cp shared-firewall.service /etc/systemd/system/
 install -d /etc/systemd/system/docker.service.d
 cat > /etc/systemd/system/docker.service.d/shared-firewall.conf <<'EOF'
@@ -46,8 +60,7 @@ After=shared-firewall.service
 EOF
 systemctl daemon-reload
 systemctl enable --now shared-firewall
-for app in gemihub kakeratta geo; do
-  case "$app" in gemihub) n=1;; kakeratta) n=2;; geo) n=3;; esac
+while read -r app n; do
   docker network inspect "shared-$app" >/dev/null 2>&1 || docker network create --subnet="172.28.$n.0/24" --opt="com.docker.network.bridge.name=br-$app" "shared-$app"
   # Containers obtain only their own runtime's credentials from the scoped proxy.
   # Google also provides VM DNS on this address. Keep DNS available while
@@ -56,7 +69,7 @@ for app in gemihub kakeratta geo; do
   for port in 80 443; do
     iptables -C DOCKER-USER -i "br-$app" -d 169.254.169.254 -p tcp --dport "$port" -j REJECT 2>/dev/null || iptables -I DOCKER-USER -i "br-$app" -d 169.254.169.254 -p tcp --dport "$port" -j REJECT
   done
-done
+done < <(python3 -c 'import json; c=json.load(open("runtime.json")); d={"gemihub":1,"kakeratta":2,"geo":3}; d.update({k:v["network_index"] for k,v in c["identities"].items() if "network_index" in v}); [print(k,v) for k,v in d.items()]')
 cp shared-control.service /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now shared-control

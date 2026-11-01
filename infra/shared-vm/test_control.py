@@ -44,5 +44,20 @@ class BrokerTests(unittest.TestCase):
             handler.path = '/computeMetadata/v1/instance/service-accounts/other@example.com/token'
             self.assertEqual(handler.do_GET()[0], 404)
 
+    def test_additional_network_uses_only_its_registered_identity(self):
+        config = '{"identities":{"omaiweb":{"account":"omaiweb@example.com","project":"example","network_index":4}}}'
+        with patch.object(Path, 'read_text', return_value=config):
+            handler = self.handler('172.28.4.2', '/computeMetadata/v1/instance/service-accounts/default/email', {'Metadata-Flavor': 'Google'})
+            self.assertEqual(handler.do_GET(), (200, 'omaiweb@example.com'))
+            handler.client_address = ('172.28.5.2', 1234)
+            self.assertEqual(handler.do_GET()[0], 403)
+
+    def test_additional_health_checks_only_the_selected_runtime_ports(self):
+        config = '{"apps":{"omaiweb":{"identity":"omaiweb","port":8105},"other":{"identity":"other","port":8200}}}'
+        handler = self.handler('127.0.0.1', '/health/omaiweb', {})
+        with patch.object(Path, 'read_text', return_value=config), patch.object(control.socket, 'create_connection') as connect:
+            self.assertEqual(handler.health(), (200, 'ok'))
+            connect.assert_called_once_with(('127.0.0.1', 8105), timeout=2)
+
 if __name__ == '__main__':
     unittest.main()

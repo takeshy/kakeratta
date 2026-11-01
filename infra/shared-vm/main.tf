@@ -24,16 +24,17 @@ provider "google" {
 
 locals {
   name = "shared-apps"
-  builds = toset([
+  builds = setunion(var.additional_build_accounts, toset([
     "gemini-hub-build@geminihub-486523.iam.gserviceaccount.com",
     "523840037797-compute@developer.gserviceaccount.com",
     "geo-home-build@geo-home-mcp-505104.iam.gserviceaccount.com",
-  ])
-  runtimes = {
+  ]))
+  runtimes = merge({
     gemihub   = "gemini-hub-run@geminihub-486523.iam.gserviceaccount.com"
     kakeratta = "kakeratta@kakeratta.iam.gserviceaccount.com"
     geo       = "geo-home-run@geo-home-mcp-505104.iam.gserviceaccount.com"
-  }
+  }, { for name, app in var.additional_apps : name => app.account })
+  app_names = setunion(toset(["gemihub", "kakeratta", "geo"]), toset(keys(var.additional_apps)))
 }
 
 resource "google_project_iam_member" "build_ssh" {
@@ -80,7 +81,7 @@ resource "google_service_account_iam_member" "runtime" {
 }
 
 resource "google_project_iam_member" "registry" {
-  for_each = toset([var.project_id, "kakeratta", "geo-home-mcp-505104"])
+  for_each = setunion(toset([var.project_id, "kakeratta", "geo-home-mcp-505104"]), toset([for app in var.additional_apps : app.project]))
   project  = each.value
   role     = "roles/artifactregistry.reader"
   member   = "serviceAccount:${google_service_account.bootstrap.email}"
@@ -213,7 +214,13 @@ resource "google_compute_instance" "apps" {
   machine_type              = var.machine_type
   allow_stopping_for_update = true
   deletion_protection       = true
-  tags                      = [local.name]
+  lifecycle {
+    precondition {
+      condition     = length(var.additional_apps) == 0 || startswith(var.additional_bundle_object, "extensions/")
+      error_message = "Upload the reviewed extension bundle and set additional_bundle_object before adding apps."
+    }
+  }
+  tags = [local.name]
   boot_disk {
     initialize_params {
       image = "debian-cloud/debian-12"
@@ -230,11 +237,12 @@ resource "google_compute_instance" "apps" {
     scopes = ["cloud-platform"]
   }
   metadata = {
-    enable-oslogin         = "TRUE"
-    block-project-ssh-keys = "TRUE"
-    shared-bundle          = "gs://${google_storage_bucket.config.name}/${var.bundle_object}"
-    shared-runtime-secret  = "projects/${var.project_id}/secrets/${var.runtime_secret}/versions/latest"
-    startup-script         = file("${path.module}/bootstrap.sh")
+    enable-oslogin           = "TRUE"
+    block-project-ssh-keys   = "TRUE"
+    shared-bundle            = "gs://${google_storage_bucket.config.name}/${var.bundle_object}"
+    shared-additional-bundle = length(var.additional_apps) == 0 ? "" : "gs://${google_storage_bucket.config.name}/${var.additional_bundle_object}"
+    shared-runtime-secret    = "projects/${var.project_id}/secrets/${var.runtime_secret}/versions/latest"
+    startup-script           = file("${path.module}/bootstrap.sh")
   }
   depends_on = [google_service_account_iam_member.runtime, google_project_iam_member.registry, google_secret_manager_secret_iam_member.config, google_storage_bucket_iam_member.config]
 }
@@ -249,7 +257,7 @@ resource "google_compute_instance_group" "apps" {
 }
 
 resource "google_compute_health_check" "apps" {
-  for_each    = toset(["gemihub", "kakeratta", "geo"])
+  for_each    = local.app_names
   name        = "shared-apps-${each.value}"
   timeout_sec = 5
   http_health_check {
@@ -259,7 +267,7 @@ resource "google_compute_health_check" "apps" {
 }
 
 resource "google_compute_backend_service" "apps" {
-  for_each              = toset(["gemihub", "kakeratta", "geo"])
+  for_each              = local.app_names
   name                  = "shared-apps-${each.value}"
   protocol              = "HTTP"
   port_name             = "http"

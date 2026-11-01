@@ -28,7 +28,10 @@ def fetch_secret(project, name, version, account):
 
 def run_container(name, app):
     group = app['identity']
-    meta_host = {'gemihub': '172.28.1.1', 'kakeratta': '172.28.2.1', 'geo': '172.28.3.1'}[group] + ':8088'
+    index = app.get('network_index', {'gemihub': 1, 'kakeratta': 2, 'geo': 3}.get(group))
+    if index is None:
+        raise ValueError('Runtime network index is required')
+    meta_host = f'172.28.{index}.1:8088'
     env = dict(app['env'])
     for key, secret in app.get('secrets', {}).items():
         env[key] = fetch_secret(secret['project'], secret['name'], secret['version'], app['account'])
@@ -80,7 +83,7 @@ def deploy(name, app):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--all', action='store_true')
-    parser.add_argument('--app', choices=['gemihub', 'kakeratta', 'geo'])
+    parser.add_argument('--app', help='Runtime identity registered in runtime.json')
     parser.add_argument('--image')
     parser.add_argument('--frontend', help='Immutable gs:// tar archive containing the frontend files')
     args = parser.parse_args()

@@ -15,6 +15,12 @@ from pathlib import Path
 
 RUNTIME = Path('/opt/shared-apps/runtime.json')
 SUBNETS = {'172.28.1.0/24': 'gemihub', '172.28.2.0/24': 'kakeratta', '172.28.3.0/24': 'geo'}
+
+def subnets(config):
+    return {**SUBNETS, **{f"172.28.{identity['network_index']}.0/24": name
+                         for name, identity in config['identities'].items()
+                         if 'network_index' in identity}}
+
 TOKEN_CACHE = {}
 TOKEN_LOCK = threading.Lock()
 
@@ -60,10 +66,13 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get('Metadata-Flavor') != 'Google':
                 return self.answer(403, 'Metadata header required')
             client = ipaddress.ip_address(self.client_address[0])
-            app = next((v for k, v in SUBNETS.items() if client in ipaddress.ip_network(k)), None)
+            if client not in ipaddress.ip_network('172.28.0.0/16'):
+                return self.answer(403, 'Unknown runtime network')
+            runtime = json.loads(RUNTIME.read_text())
+            app = next((v for k, v in subnets(runtime).items() if client in ipaddress.ip_network(k)), None)
             if not app:
                 return self.answer(403, 'Unknown runtime network')
-            config = json.loads(RUNTIME.read_text())['identities'][app]
+            config = runtime['identities'][app]
             account, project = config['account'], config['project']
             url = urllib.parse.urlsplit(self.path)
             path = url.path.removeprefix('/computeMetadata/v1/')
@@ -94,6 +103,10 @@ class Handler(BaseHTTPRequestHandler):
     def health(self):
         if self.path.startswith('/health/'):
             ports = {'gemihub': [8101], 'kakeratta': [8102, 8103], 'geo': [8104]}.get(self.path[8:])
+            if not ports:
+                config = json.loads(RUNTIME.read_text())
+                identity = self.path[8:]
+                ports = [app['port'] for app in config['apps'].values() if app['identity'] == identity]
             if not ports:
                 return self.answer(404, 'Unknown backend')
             for port in ports:

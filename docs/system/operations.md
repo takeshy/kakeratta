@@ -3,7 +3,7 @@ type: "Process"
 title: "Development and workspace operations"
 description: "Development, validation, Alexa skill setup, model usage inspection, Hermes on NemoClaw setup, remote Terraform state and variables, deployment, memory migration, location backfill, portable exports, workspace deletion, and personal Google Bridge startup, approval journals and key handling."
 tags: ["development", "usage", "deployment", "migration", "location", "export", "destroy", "google-bridge"]
-updated: "2026-10-30"
+updated: "2026-11-01"
 ---
 
 Development, validation, model usage inspection, remote Terraform state and variables, deployment, memory migration, location backfill, portable exports, workspace deletion, and personal Google Bridge startup, approval journals and key handling.
@@ -11,6 +11,12 @@ Development, validation, model usage inspection, remote Terraform state and vari
 # Development, validation, and deployment
 
 As of 2026-10-28, `kakeratta-main-deploy` reads the repository's [cloudbuild.yaml](../../cloudbuild.yaml) instead of an inline build definition. The VM deployment step removes the build identity's old OS Login SSH keys before generating a new one; the previous inline step failed when its login profile exceeded 32 KiB. Image and frontend deployment still use the shared VM path described below.
+
+## Additional applications on the shared VM
+
+The [shared VM module](../../infra/shared-vm/additional.tf) accepts `additional_apps` and `additional_build_accounts`. Each additional runtime has its own account, Docker subnet, host port, Nginx hostnames and backend. [prepare-bundle.py](../../infra/shared-vm/prepare-bundle.py) packages scripts and non-secret settings; the operator uploads the content-addressed immutable bundle and Terraform records its URI in VM metadata. The bundler can merge registrations and the object name into the existing private tfvars; the existing wrapper then publishes those variables for future plans. [register.py](../../infra/shared-vm/register.py) rejects reserved identities, subnet/port conflicts and unsafe hosts, merges registrations without resetting existing deployed images, and writes app-specific Nginx snippets. It can also persist the current manifest to a new Secret Manager recovery version without exposing the payload. [install-additional.sh](../../infra/shared-vm/install-additional.sh) applies the extension to an existing VM, starts only additional runtimes, reloads the shared broker and Nginx, and saves recovery state. Initial setup is not a transaction across all host files: back up and review the existing runtime, scripts and Nginx configuration before installing. Credentials, state ownership and application verification remain separate. The existing URL map stays in GemiHub's Terraform state. These capabilities do not establish that any additional application has been deployed.
+
+Verification: [registration tests](../../infra/shared-vm/test_register.py), [broker tests](../../infra/shared-vm/test_control.py), [container environment tests](../../infra/shared-vm/test_deploy.py), and [Terraform mock plans](../../infra/shared-vm/tests/additional.tftest.hcl). Real initial provisioning, provider access and resource capacity require deployment checks.
 
 ## Firebase redirect authentication
 
