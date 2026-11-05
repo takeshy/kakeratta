@@ -12,6 +12,18 @@ ROOT = Path('/opt/shared-apps')
 RESERVED = {'gemihub', 'kakeratta', 'geo'}
 
 
+
+def nginx_server(app):
+    """Host routing for one additional app. Proxy headers, including WebSocket
+    upgrades, are inherited from nginx.conf: a location-level proxy_set_header
+    would drop all of them."""
+    return ('server {\n    listen 8080;\n    server_name ' + ' '.join(app['hosts']) + ';\n'
+            '    client_max_body_size 110m;\n'
+            '    location / {\n'
+            '        proxy_pass http://127.0.0.1:' + str(app['port']) + ';\n'
+            '        proxy_buffering off;\n'
+            '    }\n}\n')
+
 def merge(config, registration):
     config = json.loads(json.dumps(config))
     apps = registration['additional_apps']
@@ -73,10 +85,7 @@ def main():
         target = ROOT / 'nginx-apps'
         target.mkdir(exist_ok=True, mode=0o755)
         for name, app in registration['additional_apps'].items():
-            text = ('server {\n    listen 8080;\n    server_name ' + ' '.join(app['hosts']) + ';\n'
-                    '    client_max_body_size 110m;\n'
-                    '    location / { proxy_pass http://127.0.0.1:' + str(app['port']) + '; proxy_buffering off; }\n}\n')
-            (target / (name + '.conf')).write_text(text)
+            (target / (name + '.conf')).write_text(nginx_server(app))
             (target / (name + '.conf')).chmod(0o644)
         pending = ROOT / 'runtime.next'
         pending.write_text(json.dumps(updated, indent=2))

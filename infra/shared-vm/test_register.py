@@ -54,6 +54,17 @@ class RegistrationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             register.merge(self.runtime, config)
 
+    def test_nginx_server_routes_hosts_and_inherits_proxy_and_websocket_headers(self):
+        text = register.nginx_server(registration()['additional_apps']['omaiweb'])
+        self.assertIn('server_name omaiweb.example.com *.shops.example.com;', text)
+        self.assertIn('proxy_pass http://127.0.0.1:8105;', text)
+        # Any proxy_set_header here would stop Host/X-Forwarded-* and Upgrade from being inherited.
+        self.assertNotIn('proxy_set_header', text)
+        http = Path(__file__).with_name('nginx.conf').read_text().split('server {', 1)[0]
+        for header in ['proxy_set_header Host $host;', 'proxy_set_header Upgrade $http_upgrade;',
+                       'proxy_set_header Connection $connection_upgrade;', 'map $http_upgrade $connection_upgrade']:
+            self.assertIn(header, http)
+
 
 if __name__ == '__main__':
     unittest.main()
