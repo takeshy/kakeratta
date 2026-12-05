@@ -267,3 +267,35 @@ func TestTheDailyRunFollowsTheSetTime(t *testing.T) {
 		t.Fatalf("calls = %d at the set time", calls)
 	}
 }
+
+// A person switched from daily to monthly still checks in that month, though
+// its daily claim holds a later key than the month.
+func TestMonthlyCheckInAfterSwitchFromDaily(t *testing.T) {
+	monthly := 0
+	r, s, _ := setup(t, func(system, user string) string {
+		if strings.Contains(system, "Monthly check-in") {
+			monthly++
+		}
+		return `{"action":"silent"}`
+	}, "routine")
+	raw, _ := json.Marshal(sato())
+	if _, err := r.catalogue.Install(raw, nil); err != nil {
+		t.Fatal(err)
+	}
+	settings := s.Settings()
+	settings.Active = []string{"routine", "sato"}
+	settings.DailyCheckIns = map[string]store.DailyCheckIn{"sato": {Every: store.CheckInMonthly}}
+	if err := s.SaveSettings(settings); err != nil {
+		t.Fatal(err)
+	}
+	day := summaryDay(s)
+	at, _, _ := settings.DailyAt(s.ID(), day)
+	if _, _, err := s.ClaimDailyCheckInAt("sato", at.AddDate(0, 0, -1).Format("2006-01-02"), at.AddDate(0, 0, -1)); err != nil {
+		t.Fatal(err)
+	}
+	r.dailyAt(context.Background(), at)
+	r.dailyAt(context.Background(), at)
+	if monthly != 1 {
+		t.Fatalf("monthly check-ins = %d; want 1", monthly)
+	}
+}

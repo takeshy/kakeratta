@@ -31,7 +31,7 @@ from datetime import datetime, timezone
 import urllib.request
 import urllib.error
 
-WORKER_VERSION = "17"
+WORKER_VERSION = "18"
 
 # --- defaults -------------------------------------------------------------
 DEFAULT_MODEL = "nvidia/Nemotron-3-Ultra-550b-a55b"
@@ -218,8 +218,7 @@ def prepare_worker_home(home: Path, main_cfg, cfg, url, headers, parent: Path = 
     skills, memory, cron jobs and sessions are not shared.
 
     ``home`` holds the worker's own files; ``parent`` is the Hermes home whose
-    .env and config the worker borrows (the same unless a judge workspace
-    keeps its files apart).
+    .env and config the worker borrows.
     """
     import yaml
     parent = parent or home
@@ -236,7 +235,7 @@ def prepare_worker_home(home: Path, main_cfg, cfg, url, headers, parent: Path = 
         model["api_key"] = cfg["api_key_ref"]
 
     servers = main_cfg.get("mcp_servers") if isinstance(main_cfg.get("mcp_servers"), dict) else {}
-    # A shared judge run selects its workspace at execution time. Never retain
+    # Use the active connection for this run. Never retain
     # the parent's configured per-user URL in the generated worker home.
     mcp = dict(servers.get("kakeratta") or {})
     mcp["url"] = url
@@ -249,9 +248,7 @@ def prepare_worker_home(home: Path, main_cfg, cfg, url, headers, parent: Path = 
                 + [a for root in cfg["file_roots"] for a in ("--root", root)],
         "tools": {"prompts": False, "resources": False},
     }
-    worker_servers = {"kakeratta": mcp}
-    if not cfg.get("judge_isolated"):
-        worker_servers["files"] = files
+    worker_servers = {"kakeratta": mcp, "files": files}
     for name in cfg["mcp_servers"]:
         if isinstance(servers.get(name), dict):
             worker_servers[name] = servers[name]
@@ -941,21 +938,15 @@ def fs_mcp_main(argv):
 
 # --- entry points --------------------------------------------------------
 
-def process(url, headers, requests, cfg=None, home=None, workspace_id=None):
+def process(url, headers, requests, cfg=None, home=None):
     """Process open direct requests, oldest first: pending ones, and claimed
     ones this worker left unfinished. Returns nothing; each request is handled
     independently and errors are audited, never raised. Only one worker runs
     at a time; an overlapping tick returns at once."""
     parent = home or get_hermes_home()
     main_cfg = read_config(parent)
-    # State, audit, usage and locks must not collide when identical request IDs
-    # occur in two judge workspaces. Keep the ordinary layout for legacy calls.
     home = parent
-    if workspace_id and workspace_id != "configured":
-        home = _judge_root(parent, workspace_id)
     cfg = cfg or model_config(main_cfg)
-    if workspace_id and workspace_id != "configured":
-        cfg = dict(cfg, toolsets="web,kakeratta", mcp_servers=[], file_roots=[], judge_isolated=True)
     cfg["secrets"] = secret_values(cfg, headers)
     lock = acquire_lock(home)
     if lock is None:
@@ -975,18 +966,14 @@ def process(url, headers, requests, cfg=None, home=None, workspace_id=None):
         lock.close()
 
 
-def _judge_root(parent: Path, workspace_id: str) -> Path:
-    if not re.fullmatch(r"[a-f0-9]{64}", workspace_id):
-        raise ValueError("invalid judge workspace ID")
-    return parent / "kakeratta-judge-workspaces" / workspace_id
-
-
 def spawn_persona_asks(url, headers, workspace_id, asks=None, home=None):
-    """Start process_persona_asks for one configured or judge workspace in a detached
+    """Start process_persona_asks for the configured workspace in a detached
     process and return at once, so the Wake Gate is never held by a Hermes
     run. The MCP credential goes over stdin, never on the command line."""
     parent = home or get_hermes_home()
-    root = _work_root(parent) if workspace_id == "configured" else _judge_root(parent, workspace_id)
+    if workspace_id != "configured":
+        raise ValueError("unsupported workspace")
+    root = _work_root(parent)
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     os.chmod(root, 0o700)
     log = open(root / "persona.log", "a", encoding="utf-8")
@@ -1007,30 +994,29 @@ def spawn_persona_asks(url, headers, workspace_id, asks=None, home=None):
 def spawn_requests(url, headers, workspace_id, requests, home=None):
     """Detach direct requests while preserving the workspace's tools and locks."""
     parent = home or get_hermes_home()
-    root = _work_root(parent) if workspace_id == "configured" else _judge_root(parent, workspace_id)
+    if workspace_id != "configured":
+        raise ValueError("unsupported workspace")
+    root = _work_root(parent)
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     os.chmod(root, 0o700)
     fd = os.open(root / "requests.log", os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
     with os.fdopen(fd, "a") as log:
         proc = subprocess.Popen(
-            [sys.executable, str(Path(__file__).resolve()), "--judge-requests"],
+            [sys.executable, str(Path(__file__).resolve()), "--requests"],
             stdin=subprocess.PIPE, stdout=log, stderr=log, text=True,
             env=dict(os.environ, HERMES_HOME=str(parent)), start_new_session=True)
         proc.stdin.write(json.dumps({"url": url, "headers": headers, "workspaceId": workspace_id, "requests": requests}))
         proc.stdin.close()
 
 
-def spawn_judge_requests(url, headers, workspace_id, requests, home=None):
-    # Retain the entry point used by older installed gates during self-update.
-    spawn_requests(url, headers, workspace_id, requests, home=home)
-
-
-def judge_requests_main():
+def requests_main():
     args = json.loads(sys.stdin.read())
     try:
-        process(args["url"], args["headers"], args["requests"], workspace_id=args["workspaceId"])
+        if args["workspaceId"] != "configured":
+            return 1
+        process(args["url"], args["headers"], args["requests"])
     except Exception:
-        print("judge direct-request worker failed", file=sys.stderr)
+        print("direct-request worker failed", file=sys.stderr)
         return 1
     return 0
 
@@ -1087,7 +1073,7 @@ def persona_run_config(main_cfg):
     }
 
 
-def prepare_persona_home(home: Path, main_cfg, cfg, url, headers, parent: Path = None, judge_isolated: bool = False) -> Path:
+def prepare_persona_home(home: Path, main_cfg, cfg, url, headers, parent: Path = None) -> Path:
     """Write the persona worker's isolated Hermes home and return it.
 
     Persona asks claim and submit in Python code, so the generated home loads
@@ -1098,7 +1084,7 @@ def prepare_persona_home(home: Path, main_cfg, cfg, url, headers, parent: Path =
     import yaml
     parent = parent or home
     main_cfg = main_cfg if isinstance(main_cfg, dict) else {}
-    run_home = (home if judge_isolated else _work_root(home)) / "persona-hermes-home"
+    run_home = _work_root(home) / "persona-hermes-home"
     run_home.mkdir(parents=True, exist_ok=True)
     os.chmod(run_home, 0o700)
 
@@ -1408,8 +1394,8 @@ def process_one_ask(url, headers, ask, cfg, home):
     _submit_ask_answer(cfg, url, headers, ask_id, claim_id, answer, home, state_key)
 
 
-def acquire_persona_lock(home: Path, judge_isolated: bool = False):
-    path = (home if judge_isolated else _work_root(home)) / "persona.lock"
+def acquire_persona_lock(home: Path):
+    path = _work_root(home) / "persona.lock"
     path.parent.mkdir(parents=True, exist_ok=True)
     f = open(path, "w")
     try:
@@ -1420,7 +1406,7 @@ def acquire_persona_lock(home: Path, judge_isolated: bool = False):
     return f
 
 
-def process_asks(url, headers, asks=None, cfg=None, home=None, workspace_id=None):
+def process_asks(url, headers, asks=None, cfg=None, home=None):
     """Process open persona asks in code, oldest first: claim_ask in Python,
     one Super VL `hermes chat -Q` session with only `read_for_ask` from
     kakeratta MCP (plus `web` when permitted), and submit_answer (or
@@ -1429,19 +1415,15 @@ def process_asks(url, headers, asks=None, cfg=None, home=None, workspace_id=None
     main_cfg = read_config(parent)
     if not isinstance(main_cfg, dict):
         raise RuntimeError("config.yaml not found")
-    judge_isolated = bool(workspace_id and workspace_id != "configured")
-    home = _judge_root(parent, workspace_id) if judge_isolated else parent
-    if judge_isolated:
-        home.mkdir(parents=True, exist_ok=True, mode=0o700)
-        os.chmod(home, 0o700)
+    home = parent
     cfg = cfg or persona_run_config(main_cfg)
     cfg["secrets"] = secret_values(cfg, headers)
-    lock = acquire_persona_lock(home, judge_isolated=judge_isolated)
+    lock = acquire_persona_lock(home)
     if lock is None:
         print("kakeratta persona worker: another run is in progress; skipping", file=sys.stderr)
         return
     try:
-        cfg["worker_home"] = prepare_persona_home(home, main_cfg, cfg, url, headers, parent=parent, judge_isolated=judge_isolated)
+        cfg["worker_home"] = prepare_persona_home(home, main_cfg, cfg, url, headers, parent=parent)
         if asks is None:
             listed = mcp_call(url, headers, "list_asks", timeout=MCP_TIMEOUT)
             asks = listed.get("asks") if isinstance(listed, dict) else []
@@ -1460,7 +1442,9 @@ def process_asks(url, headers, asks=None, cfg=None, home=None, workspace_id=None
 
 def process_persona_asks(url, headers, workspace_id, home=None, asks=None):
     """Run code-driven persona-ask handling against one workspace."""
-    process_asks(url, headers, asks=asks, home=home, workspace_id=workspace_id)
+    if workspace_id != "configured":
+        raise ValueError("unsupported workspace")
+    process_asks(url, headers, asks=asks, home=home)
 
 
 def main():
@@ -1497,8 +1481,8 @@ def main():
 if __name__ == "__main__":
     if "--fs-mcp" in sys.argv:
         sys.exit(fs_mcp_main(sys.argv[1:]))
-    if "--judge-requests" in sys.argv:
-        sys.exit(judge_requests_main())
+    if "--requests" in sys.argv:
+        sys.exit(requests_main())
     if "--persona-asks" in sys.argv:
         sys.exit(persona_asks_main())
-    sys.exit(main())
+    sys.exit(main() if len(sys.argv) == 1 else 2)

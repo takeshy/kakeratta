@@ -10,7 +10,7 @@ Every document must have an English edition at its unsuffixed path. Japanese edi
 
 | Directory | Contents |
 | --- | --- |
-| [guides/](./guides/) | Usage, integrations, and reviewer account setup |
+| [guides/](./guides/) | Usage and integrations |
 | [design/](./design/) | Project background, technical design, and implementation lessons |
 | [system/](./system/index.md) | Current implementation in the English OKF v0.2 subsystem bundle |
 | [reports/](./reports/) | Model comparisons, integration verification, costs, and incident reports |
@@ -26,8 +26,6 @@ Every document must have an English edition at its unsuffixed path. Japanese edi
 | Gmail and Calendar: reviewed imports and direct-request writes | [Setup and operations](./guides/google.md) | [接続と運用手順](./guides/google_ja.md) |
 | Bluesky sharing | [Guide](./guides/social-sharing.md) | [会話をBlueskyに公開](./guides/social-sharing_ja.md) |
 | Alexa setup | [Setup guide](./guides/alexa.md) | [接続手順](./guides/alexa_ja.md) |
-| Judge and Alexa reviewer access | [Account setup](./guides/judge-access.md) | — |
-| Judge sample workspace | [Sample personas and data](./guides/judge-sample-data.md) | — |
 
 For deployment, see the infrastructure guide: [English](../infra/README.md) / [日本語](../infra/README_ja.md). For illustrated everyday instructions, see the public manual: [English](https://kakeratta.net/manual/?lang=en) / [日本語](https://kakeratta.net/manual/?lang=ja).
 

@@ -1,32 +1,24 @@
 ---
 type: "Component"
 title: "API and persistent state"
-description: "Authentication including Alexa account linking and English judge sample workspaces, entry handling, timeline data, persistence, AI provider settings, profile and avatar validation, model usage logging and monthly cost accounting, schedule editing, guarded manual check-in requests, reminder push delivery, favorites, search, and owner-reviewed Gmail and Calendar intake."
+description: "Authentication including Alexa account linking, entry handling, timeline data, persistence, AI provider settings, profile and avatar validation, model usage logging and monthly cost accounting, schedule editing, reminder push delivery, favorites, search, and owner-reviewed Gmail and Calendar intake."
 tags: ["http", "auth", "entry", "capture", "timeline", "pagination", "store", "firestore", "settings", "llm", "usage", "search", "index", "push", "favorites", "profile", "avatar", "google-import"]
 updated: "2026-12-05"
 ---
 
-Authentication, English judge sample workspaces, entry handling, timeline data, persistence, AI provider settings, profile and avatar validation, model usage logging and monthly cost accounting, schedule editing, guarded manual check-in requests, reminder push delivery, favorites, search, and owner-reviewed Gmail and Calendar intake.
+Authentication, entry handling, timeline data, persistence, AI provider settings, profile and avatar validation, model usage logging and monthly cost accounting, schedule editing, reminder push delivery, favorites, search, and owner-reviewed Gmail and Calendar intake.
 
 # HTTP API and authentication
 
-Guarded `POST /api/check-ins/{period}` accepts `daily` or `monthly` and returns 202 after persisting a manual reaction. Invalid periods or missing AI credentials/model configuration return 400; queue failures return 500. Acceptance does not imply a new post: manual work runs independently of automatic execution records and personas may stay silent. See [checkin.go](../../internal/server/checkin.go), [endpoint tests](../../internal/server/checkin_test.go), and [manual check-ins](./personas.md#manual-check-ins).
-
-Manual check-in progress uses the `check-ins` runtime record collection ([runtime.go](../../internal/store/runtime.go)): files under `runtime/check-ins/{stageHash}.json` or Firestore documents under `users/{key}/check-ins/{stageHash}`. Each record stores the latest request stamp and completion flag for one mode/stage, separately from automatic `dailyCheckIns`. Renewable workspace locks serialize stage execution; atomic record updates checkpoint success. These internal records have no expiry and are excluded from exports; workspace deletion removes them. See [manual stage recovery](./personas.md#manual-check-ins) and [recovery tests](../../internal/persona/manual_stage_test.go).
-
 ## Resolving the user
 
-Invitation registration first sets up the judge's shared external-agent connection, idempotently, and only then sets the Firebase `judge` claim, so a failed setup grants nothing and the judge simply registers again. `KAKERATTA_JUDGE_MCP_KEY` is separate from both the invitation token and the Token Factory key and must be 64 characters to satisfy the existing MCP bearer format; when it is unset or malformed (logged at startup), registration works as before without the shared connection. See [Shared judge Hermes connection](./integrations.md#shared-judge-hermes-connection).
-
-Before shared-agent setup and the judge claim, invitation registration seeds an untouched workspace with English examples adapted from the owner's October 2026 production timeline. The embedded [judge_seed.json](../../internal/server/judge_seed.json) defines ten English personas, eight active, thirteen entries including a selected wine photo with an English reply and edited/translated replies, and five source-linked memories. Only Wine initially prefers external answers when shared Hermes is configured. The photo is bundled in the binary, stored through `PutBlob` into each judge's own storage, and attached with a prepared English interpretation; its assigned blob ID is retained in the seed marker for retries. A welcome post labels the content as sample history and supplies prompts to continue it. No production credentials, device subscriptions, queued work or schedules are copied, and the seed does not invoke inference. Ordinary accounts are not seeded. Existing timelines or installed personas cause seeding to be skipped permanently. Under a workspace lock, a durable `judge-english-seed-v1` marker records the original base time and completion; stable entry IDs and presence checks let a failed registration resume. Once complete, registering again never restores deleted examples or resets seed activation or engine preferences. The seed runs even when shared Hermes is not configured. The [sample inventory](../guides/judge-sample-data.md) lists personas, posts and memories. Implementation and verification: [judge_seed.go](../../internal/server/judge_seed.go), [judge_seed_test.go](../../internal/server/judge_seed_test.go), and [judge_mcp_test.go](../../internal/server/judge_mcp_test.go).
+Hosted workspaces use Google sign-in. Password sessions and retired reviewer credentials are rejected. Historical demo workspaces identified by their registration markers, the reserved Alexa provisioning sample, or a reviewer Alexa grant bound to the same workspace are skipped when opening a tenant for scheduled or external work.
 
 In a hosted deployment, `Gateway` verifies Firebase sessions. The browser sends an ID token to `/api/auth/session`, and the server issues a `__session` cookie. It derives a workspace key from the user's UID and forwards requests to that user's `Server`. Combined mode restores pending workspaces on startup. Split web/worker mode opens workspaces on demand and executes queued jobs through authenticated push requests; it does not run the restoration worker.
 
 `Server.guard` compares `X-Kakeratta-Workspace` with the current workspace. For SSE, it uses the `workspace` query parameter. This key detects account mixups; `Gateway` verifies Firebase sessions. `guard` itself does not authenticate requests that omit the key. For every method other than GET, HEAD, and OPTIONS it also refuses a request whose `Origin` is not the page's own (`sameOrigin`, which honours `X-Forwarded-Host` and `KAKERATTA_PUBLIC_URL`), so another site cannot post into or reconfigure a local app that has no login. Requests without `Origin`, such as tools and tests, pass.
 
 Any instance of a shared deployment answers any request; nothing is routed to a particular instance (see [Multiple instances](./architecture.md#multiple-instances)).
-
-The shared judge MCP connection and discovery API additionally check the current Firebase account, disabled flag and judge claim on each access. Registration records the verified UID in the workspace marker; see [Shared judge Hermes connection](./integrations.md#shared-judge-hermes-connection).
 
 ## Handler organization
 
@@ -45,7 +37,7 @@ The shared judge MCP connection and discovery API additionally check the current
 
 `readJSONLimit` uses `http.MaxBytesReader` to bound input. `fail` produces JSON errors and `writeJSON` produces responses. The API server does not serve the frontend; unknown paths receive a JSON 404.
 
-Alexa has a separate public Gateway boundary at `POST /api/alexa` and `POST /api/alexa/token`; it verifies Alexa signatures or OAuth client credentials, then resolves only an existing workspace. Browser-authenticated `POST /api/alexa/authorize` and `GET`/`DELETE /api/alexa/connection` grant, inspect and revoke this access. These credentials do not replace Firebase sessions. A verified judge session can authorize a review link; its UID is retained internally for the existing judge expiry and per-user quota checks on subsequent Alexa access. Password accounts without the judge claim remain rejected. See [Alexa custom skill](./integrations.md#alexa-custom-skill) for token storage and verification. Both browser `land` and Alexa submissions use `acceptEntry` for atomic entry/routing acceptance and duplicate detection.
+Alexa has a separate public Gateway boundary at `POST /api/alexa` and `POST /api/alexa/token`; it verifies Alexa signatures or OAuth client credentials, then resolves only an existing workspace. Browser-authenticated `POST /api/alexa/authorize` and `GET`/`DELETE /api/alexa/connection` grant, inspect and revoke this access. These credentials do not replace Firebase sessions. See [Alexa custom skill](./integrations.md#alexa-custom-skill) for token storage and verification. Both browser `land` and Alexa submissions use `acceptEntry` for atomic entry/routing acceptance and duplicate detection.
 
 ## Schedule editing
 
@@ -61,7 +53,7 @@ Verification: [schedule_edit_test.go](../../internal/server/schedule_edit_test.g
 - [guard.go](../../internal/server/guard.go)
 - [routes.go](../../internal/server/routes.go)
 - [server.go](../../internal/server/server.go)
-- [gateway_test.go](../../internal/server/gateway_test.go)
+- [gateway_test.go](../../internal/server/gateway_test.go) and [retired_review_test.go](../../internal/server/retired_review_test.go) cover session admission, retired credentials, and background delivery to historical demos
 - [hardening_test.go](../../internal/server/hardening_test.go): cross-site refusal
 
 # Posts, replies, edits, and deletions
@@ -217,7 +209,7 @@ Direct OpenAI uses the Responses API with stateless replay of output items withi
 
 `llm.Client` handles OpenAI-compatible chat completions, tool calls, JSON responses, and attachments. Model credentials are not sent directly from the browser to model providers. Model names and defaults are defined in `store/settings.go`, which is the place to check when changing defaults.
 
-The settings API masks keys as `********`. When that value returns in a save request, the current key is retained. An omitted or null `apiKey` also retains the current model key. Changing the model endpoint (`Settings.Endpoint`) while retaining a nonempty key is refused: the request must explicitly supply the key for the new endpoint or clear it with an empty string. A judge account's settings are reset to Token Factory with the operator's judge key whenever its key, provider, endpoint, or OpenRouter mode differ. Daily and planner settings have dedicated endpoints and are protected from stale general settings forms. This separation alone does not eliminate all concurrent update conflicts.
+The settings API masks keys as `********`. When that value returns in a save request, the current key is retained. An omitted or null `apiKey` also retains the current model key. Changing the model endpoint (`Settings.Endpoint`) while retaining a nonempty key is refused: the request must explicitly supply the key for the new endpoint or clear it with an empty string. Daily and planner settings have dedicated endpoints and are protected from stale general settings forms. This separation alone does not eliminate all concurrent update conflicts.
 
 Map endpoints and external MCP server lists come from operator environment variables, separately from user settings.
 
@@ -256,7 +248,7 @@ Implementation and verification: [usage.go](../../internal/usage/usage.go), [usa
 - [server.go](../../internal/server/server.go): `client`
 - [llm.go](../../internal/llm/llm.go)
 - [settings_test.go](../../internal/store/settings_test.go)
-- [hardening_test.go](../../internal/server/hardening_test.go): endpoint-bound keys, including omitted/null keys and explicit clearing, and the pinned judge endpoint
+- [hardening_test.go](../../internal/server/hardening_test.go): endpoint-bound keys, including omitted/null keys and explicit clearing
 
 # Timeline search and indexing
 
@@ -316,10 +308,9 @@ Verification: [push_test.go](../../internal/server/push_test.go) checks registra
 
 Verification: [list_filters_test.go](../../internal/server/list_filters_test.go) checks combined conditions, saved replies with older parents, date-only results, search without a query, and invalid dates.
 
-
 ## Owner-reviewed Gmail imports
 
-kakeratta's `propose_gmail_import` MCP tool, called by the owner's Hermes-side worker code, creates a **review card**, not a Timeline post. [gmail_import.go](../../internal/server/gmail_import.go) accepts only a credential bound to this workspace; shared judge credentials cannot propose imports. For LLM-triaged mail, Hermes relays the bounded factual summary from Google Bridge as the body instead of the original email text. Pending body and provenance use workspace SocialValue/CAS under a renewable lock, outside Timeline, text/vector search, exports and persona reactions. The first unfiltered browser Timeline page overlays up to 20 pending cards (700 KiB maximum queue); SSE publishes their display updates without scheduling search indexing. MCP Timeline/thread reads and search do not include the queue.
+kakeratta's `propose_gmail_import` MCP tool, called by the owner's Hermes-side worker code, creates a **review card**, not a Timeline post. [gmail_import.go](../../internal/server/gmail_import.go) accepts only a credential bound to this workspace. For LLM-triaged mail, Hermes relays the bounded factual summary from Google Bridge as the body instead of the original email text. Pending body and provenance use workspace SocialValue/CAS under a renewable lock, outside Timeline, text/vector search, exports and persona reactions. The first unfiltered browser Timeline page overlays up to 20 pending cards (700 KiB maximum queue); SSE publishes their display updates without scheduling search indexing. MCP Timeline/thread reads and search do not include the queue.
 
 Only authenticated Web `POST /api/imports/{id}/decision` can accept or discard. Accept persists the owner's choice, calls the existing `acceptEntry` / `CreateEntry` with its atomic initial routing reaction, then clears the pending body. Stable connection/message-derived IDs and receipts prevent duplicate routing. A failure after acceptance leaves cleanup retryable by the owner; MCP redelivery never grants approval. Accepted posts are normal user posts with [ImportSource](../../internal/timeline/timeline.go) provenance. Pending cards have no reply, share, edit or routing actions.
 

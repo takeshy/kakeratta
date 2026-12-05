@@ -50,7 +50,7 @@ Hermesは意図解釈・ツール選択を行い、Google API・refresh・入力
 | MCP認証 | [mcp_server.go](../../internal/server/mcp_server.go): キーのSHA-256照合、stateless Streamable HTTP | 同じ認証・応答パターンで独立MCPを実装。kakerattaのキーを流用しない |
 | 暗号化と排他 | [oauth_store.go](../../internal/social/oauth_store.go)、[social_state.go](../../internal/store/social_state.go)、[runtime.go](../../internal/store/runtime.go) | WorkspaceのSocialValue/CAS/Lockを再利用。Google専用AES-GCMと鍵versionを追加 |
 | 秘密情報のexport | [export.go](../../internal/store/export.go) | social-stateがexport対象外であることをGoogle資格情報のテストでも確認。独立アプリはexport APIを公開しない |
-| Hermes拡張 | [direct_request_worker.py](../../frontend/public/integrations/hermes/kakeratta/scripts/direct_request_worker.py): 個人workerは設定された追加MCPを複製できる | 既存の`kakeratta_worker.mcp_servers`へGoogle Bridgeを追加するだけ。共有judge・persona homeの既存分離を維持 |
+| Hermes拡張 | [direct_request_worker.py](../../frontend/public/integrations/hermes/kakeratta/scripts/direct_request_worker.py): 個人workerは設定された追加MCPを複製できる | 既存の`kakeratta_worker.mcp_servers`へGoogle Bridgeを追加するだけ。persona homeの既存分離を維持 |
 | モデルreview | [integrations.md](../system/integrations.md): 予定判断のモデル検査。直接依頼はツールを直接実行 | 人間の明示承認の代わりにはならない。Phase 1はGoogle書込を公開しない |
 | 既存外部書込 | [social.go](../../internal/server/social.go): Blueskyのpreview/digest/claim | 後続の承認・不変payload・実行claimの参考 |
 | 投稿受付 | [entries.go](../../internal/server/entries.go): CreateEntryとrouting反応の原子的保存 | 取り込み選択時に既存acceptEntry/CreateEntryと初期reactionを再利用する境界 |
@@ -174,7 +174,7 @@ Phase 2の承認をHermesが自己発行できないこと、送信先・本文�
 ユーザーの追加指定により、重要メールを自動で本人の発言に変換せず、Timelineに「取り込み待ち」として表示する。「取り込む」で既存の通常投稿パイプラインへ一度だけ渡し、「取り込まない」で削除して検索からも除外する。Google APIや分類・保管・配信は専用ディレクトリ内に残し、kakeratta側のGoogle OAuth実装や専用ルーターを追加しない。
 
 - Bridge: [inbox.go](../../tools/google-bridge/internal/google/inbox.go) / [timeline.go](../../tools/google-bridge/internal/google/timeline.go)。明示opt-in、履歴差分と404復旧、ページ/処理済みID、ローカル重要度ルール、最大20メッセージ/同期、本文保持。google_review_contextは最大5件のtool・arguments・tokenを返し、Hermes側Python workerが自分のkakeratta MCPで配送する。google_review_receiptで実際のレシートをコードで戻す。Bridgeに投稿先や鍵を設定する機能は廃止。
-- kakeratta受付: [gmail_import.go](../../internal/server/gmail_import.go) / [MCP宣言](../../internal/server/mcp_tools.go)。認証済み所有者のMCPだけが`propose_gmail_import`を呼べる。共有judgeは除外。owner指定引数は存在しない。既存workspace lock/CAS、social-stateを再利用する。
+- kakeratta受付: [gmail_import.go](../../internal/server/gmail_import.go) / [MCP宣言](../../internal/server/mcp_tools.go)。認証済み所有者のMCPだけが`propose_gmail_import`を呼べる。owner指定引数は存在しない。既存workspace lock/CAS、social-stateを再利用する。
 - 待機保管: 通常Timeline・検索索引・memory・personaジョブとは別。通常Timeline APIの最初の既定ページとSSEへ表示用に重ねる。検索やMCPのTimeline読取へは流さない。保留は最大20件/700KiB。本人選択まで保持し、exportには含めない。
 - 取り込み: Web認証限定APIで本人選択を保存し、既存`acceptEntry`を使って本文・出自と初期routing reactionを原子的に受け付ける。重複選択は既存投稿を返す。投稿受付後の後処理が失敗した場合は本人の再試行で清掃し、MCPの再送では自動承認/再実行しない。
 - 破棄: 待機本文を消し、別の単位のreceiptにhash/状態/IDと、本人が選んだ場合だけ種類/Fromの除外設定を残す。再試行・投稿削除後も同じconnection+messageを再提示しない。既に転送・保存されたバックアップの消去は運用保持方針に従う。

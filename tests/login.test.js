@@ -9,7 +9,6 @@ test("guest top-page visits go to the localized landing page", () => {
   assert.equal(guestLandingPage("/index.html", "?lang=en"), "/lp/?lang=en");
   assert.equal(guestLandingPage("/", "?lang=ja&unrelated=value"), "/lp/?lang=ja");
   assert.equal(guestLandingPage("/", "?lang=invalid"), "/lp/");
-  assert.equal(guestLandingPage("/judge/invitation"), "");
 });
 
 test("every LP and manual app link reaches sign-in without a redirect loop", () => {

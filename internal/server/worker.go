@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"log"
 	"net/http"
 	"regexp"
@@ -69,6 +70,10 @@ func (g *Gateway) serveJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s, err := g.open(job.Workspace)
+	if errors.Is(err, errReviewWorkspaceRetired) {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	if err != nil {
 		fail(w, http.StatusServiceUnavailable, "workspace open failed")
 		return

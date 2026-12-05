@@ -104,7 +104,7 @@ func (g *Gateway) wake(key string) {
 			return
 		}
 		// Opening the workspace starts its runner, which claims the work.
-		if _, err := g.workspace(key); err != nil {
+		if _, err := g.workspace(key); err != nil && !errors.Is(err, errReviewWorkspaceRetired) {
 			log.Printf("open %s for queued work: %v", key, err)
 		}
 	}()
@@ -181,7 +181,7 @@ func (g *Gateway) fire(key string) error {
 		return nil // Deleted, or not set up: nothing to wake.
 	}
 	tenant, err := g.workspace(key)
-	if errors.Is(err, errWorkspaceClosing) {
+	if errors.Is(err, errWorkspaceClosing) || errors.Is(err, errReviewWorkspaceRetired) {
 		return nil
 	}
 	if err != nil {

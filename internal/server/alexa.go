@@ -79,12 +79,8 @@ func (s *Server) handleAlexa(w http.ResponseWriter, r *http.Request, e alexa.Env
 		return
 	}
 	var credentials alexaCredentials
-	if json.Unmarshal(v.Data, &credentials) != nil || alexaTokenWorkspace(e.Token()) != s.mcpWorkspace() || !alexaMatches(e.Token(), credentials.Access) || !time.Now().Before(credentials.AccessUntil) {
+	if json.Unmarshal(v.Data, &credentials) != nil || credentials.JudgeUID != "" || alexaTokenWorkspace(e.Token()) != s.mcpWorkspace() || !alexaMatches(e.Token(), credentials.Access) || !time.Now().Before(credentials.AccessUntil) {
 		voice.say(w, "Alexaアプリで、かけらったのアカウントを連携し直してください。", true, nil, true)
-		return
-	}
-	if err := s.checkAlexaJudge(r.Context(), credentials.JudgeUID, false); err != nil {
-		voice.say(w, "Review access is unavailable or has expired. Please contact the developer.", true, nil, false)
 		return
 	}
 	attrs := map[string]string{}
@@ -130,7 +126,7 @@ func (s *Server) handleAlexa(w http.ResponseWriter, r *http.Request, e alexa.Env
 		delete(attrs, "collectIntent")
 		voice.confirmDraft(w, attrs)
 	case "AMAZON.YesIntent":
-		s.confirmAlexaPost(w, r, e, attrs, credentials.JudgeUID, voice)
+		s.confirmAlexaPost(w, e, attrs, voice)
 	case "AMAZON.NoIntent", "ReviseKakeraIntent":
 		intent := "ThrowKakeraIntent"
 		if attrs["draftReply"] != "" || attrs["collectIntent"] == "ReplyKakeraIntent" {
@@ -190,7 +186,7 @@ func (s *Server) alexaReplyTarget(id string) (timeline.Entry, bool) {
 	return parent, ok && !root.Deleted
 }
 
-func (s *Server) confirmAlexaPost(w http.ResponseWriter, r *http.Request, e alexa.Envelope, attrs map[string]string, judgeUID string, voice alexaVoice) {
+func (s *Server) confirmAlexaPost(w http.ResponseWriter, e alexa.Envelope, attrs map[string]string, voice alexaVoice) {
 	text, id := attrs["draftText"], attrs["draftId"]
 	if strings.TrimSpace(text) == "" || len([]rune(text)) > 2000 || !strings.HasPrefix(id, "alexa-") || len(id) != 70 {
 		clearAlexaDraft(attrs)
@@ -206,13 +202,6 @@ func (s *Server) confirmAlexaPost(w http.ResponseWriter, r *http.Request, e alex
 			return
 		}
 		entry.Kind, entry.Root, entry.ReplyTo = timeline.KindReply, timeline.RootOf(parent), parent.ID
-	}
-	// A retried confirmation can acknowledge an already accepted draft without charging again.
-	if _, exists := s.store.Entry(id); !exists {
-		if err := s.checkAlexaJudge(r.Context(), judgeUID, true); err != nil {
-			voice.say(w, "Review access is unavailable or its usage limit has been reached. Please contact the developer.", true, nil, false)
-			return
-		}
 	}
 	if _, _, err := s.acceptEntry(entry, nil); err != nil {
 		voice.say(w, "受け付けを確認できませんでした。アプリで確認してください。", true, nil, false)

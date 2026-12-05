@@ -71,7 +71,7 @@ export const Mentioning = {
 };
 
 export const SignedIn = {
-  name: "Googleでログイン中（審査メニューあり）",
+  name: "Googleでログイン中（サインアウトあり）",
   render: () => screen({ rows: personas, entries: timeline().answered, signedIn: true }),
 };
 
@@ -81,7 +81,7 @@ export const ReadingAloud = {
 };
 
 export const MoreOptions = {
-  name: "スマホの審査メニュー",
+  name: "スマホのその他メニュー",
   globals: { viewport: { value: "mobile1", isRotated: false } },
   render: () => {
     const host = screen({ rows: personas, entries: timeline().answered, signedIn: true });

@@ -64,13 +64,15 @@ test("Alexa consent waits for session restoration and preserves the OAuth reques
 test("Alexa startup preserves the login screen when session recovery requires sign-in", async t => {
   const root = dom(t);
   globalThis.location = { search: "?state=keep-me" };
-  const login = new Element("login");
-  await startAlexaLink({ reconnect: async () => {
-    while (root.firstChild) root.firstChild.remove();
-    root.append(login);
-    throw Object.assign(new Error("login required"), { status: 401 });
-  } });
-  assert.equal(root.firstChild, login);
+  for (const status of [401, 403]) {
+    const login = new Element("login");
+    await startAlexaLink({ reconnect: async () => {
+      while (root.firstChild) root.firstChild.remove();
+      root.append(login);
+      throw Object.assign(new Error("login required"), { status });
+    } });
+    assert.equal(root.firstChild, login);
+  }
   assert.equal(location.search, "?state=keep-me");
 });
 
@@ -137,46 +139,7 @@ test("English account linking localizes consent and server errors", async t => {
   assert.equal(location.search, "?state=keep-me");
 });
 
-test("review sign-in preserves OAuth state and waits for a server session", async t => {
-  const { reviewLoginURL, showReviewLogin } = await import("../frontend/src/review-login.js");
-  const root = dom(t);
-  const query = "?client_id=client&redirect_uri=https%3A%2F%2Fexample.com%2Fcallback&state=a%26b&response_type=code&scope=alexa&lang=en";
-  const review = new URL(reviewLoginURL("/alexa", query), "https://kakeratta.net");
-  assert.equal(review.searchParams.get("review"), "1");
-  const back = new URL(reviewLoginURL(review.pathname, review.search, false), review);
-  for (const [key, value] of new URLSearchParams(query)) assert.equal(back.searchParams.get(key), value);
-  assert.equal(back.searchParams.has("review"), false);
-  let finishSession, completed = false, calls = 0;
-  const session = new Promise(resolve => { finishSession = resolve; });
-  showReviewLogin({
-    signIn: async (email, password) => { calls++; assert.equal(email, "review@example.com"); assert.equal(password, "test-password"); return { user: "reviewer" }; },
-    establishSession: async user => { assert.equal(user, "reviewer"); await session; },
-    onSuccess: () => { completed = true; }, back: back.pathname + back.search,
-  });
-  const nodes = walk(root);
-  nodes.find(n => n.type === "email").value = "review@example.com";
-  nodes.find(n => n.type === "password").value = "test-password";
-  const form = nodes.find(n => n.tag === "form");
-  const pending = form.listeners.submit({ preventDefault() {} });
-  await form.listeners.submit({ preventDefault() {} });
-  assert.equal(calls, 1);
-  assert.equal(completed, false);
-  finishSession(); await pending;
-  assert.equal(completed, true);
-});
 
-test("review login failure keeps a retryable form without exposing credentials", async t => {
-  const { showReviewLogin } = await import("../frontend/src/review-login.js");
-  const root = dom(t);
-  showReviewLogin({ signIn: async () => { throw Error("secret credential"); }, establishSession() {}, onSuccess() { assert.fail(); }, back: "/alexa" });
-  const nodes = walk(root);
-  nodes.find(n => n.type === "email").value = "review@example.com";
-  nodes.find(n => n.type === "password").value = "password";
-  await nodes.find(n => n.tag === "form").listeners.submit({ preventDefault() {} });
-  assert.equal(nodes.find(n => n.tag === "button").disabled, false);
-  assert.match(nodes.find(n => n.role === "status").textContent, /Unable to sign in/);
-  assert.equal(nodes.some(n => n.textContent.includes("secret credential")), false);
-});
 
 test("all Alexa locales include manual text collection and confirmation commands", () => {
   for (const locale of ["ja-JP", "en-US", "en-GB", "en-CA", "en-AU", "en-IN"]) {

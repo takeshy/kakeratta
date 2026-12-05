@@ -88,37 +88,6 @@ variable "weatherapi_secret_version" {
   default     = "latest"
 }
 
-variable "judge_mcp_key_secret_id" {
-  description = "Existing Secret Manager secret containing the 64-character shared judge MCP key; Terraform does not manage its value."
-  type        = string
-  default     = "kakeratta-judge-mcp-key"
-}
-
-variable "judge_mcp_key_secret_version" {
-  description = "Shared judge MCP key secret version resolved when a Cloud Run instance starts."
-  type        = string
-  default     = "latest"
-}
-
-variable "judge_token_factory_key" {
-  description = "Server-side Nebius Token Factory key used only by judge accounts."
-  type        = string
-  sensitive   = true
-  default     = ""
-}
-
-variable "judge_expires_at" {
-  description = "RFC3339 end of judge registration and access."
-  type        = string
-  default     = "2026-12-15T20:00:00Z"
-}
-
-variable "judge_max_uses" {
-  description = "Maximum charged AI actions per judge account."
-  type        = number
-  default     = 200
-}
-
 variable "max_instances" {
   description = "Most Cloud Run instances serving the API at once. Persona work is claimed reaction by reaction in Firestore, so any instance may take it up."
   type        = number

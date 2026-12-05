@@ -3,9 +3,10 @@ package server
 import (
 	"context"
 	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -20,6 +21,7 @@ import (
 	"github.com/takeshy/kakeratta/internal/alexa"
 	"github.com/takeshy/kakeratta/internal/persona"
 	"github.com/takeshy/kakeratta/internal/store"
+	"github.com/takeshy/kakeratta/internal/timeline"
 	"github.com/takeshy/kakeratta/internal/tools"
 )
 
@@ -34,7 +36,6 @@ type tokenVerifier interface {
 	SessionCookie(context.Context, string, time.Duration) (string, error)
 	VerifyIDToken(context.Context, string) (*auth.Token, error)
 	VerifySessionCookie(context.Context, string) (*auth.Token, error)
-	SetCustomUserClaims(context.Context, string, map[string]interface{}) error
 }
 
 type AuthOptions struct {
@@ -49,21 +50,8 @@ type AuthOptions struct {
 	ExportTarget   func(userKey string) store.ExportTarget
 	ListWorkspaces func(context.Context) ([]string, error)
 	// Tools is the operator's configuration, the same for every user.
-	Tools            tools.Config
-	OpenWorkspace    func(userKey string, blobs store.BlobStore) (store.Workspace, error)
-	JudgeInviteToken string
-	JudgeAPIKey      string
-	// JudgeMCPKey is the shared external-agent credential installed into each
-	// judge workspace. It is never returned to a browser or stored in plain text.
-	JudgeMCPKey string
-	// RecordJudgeWorkspace and JudgeWorkspaces keep the list of workspaces
-	// set up for the shared judge Hermes, so discovering them never opens
-	// every user's workspace. Without them, ListWorkspaces is searched.
-	RecordJudgeWorkspace func(ctx context.Context, key string) error
-	JudgeWorkspaces      func(ctx context.Context) ([]string, error)
-	JudgeExpiresAt       time.Time
-	JudgeMaxUses         int
-	ClaimJudgeUse        func(context.Context, string, int) (int, bool, error)
+	Tools         tools.Config
+	OpenWorkspace func(userKey string, blobs store.BlobStore) (store.Workspace, error)
 	// Shared lets several instances serve the same users (see Shared).
 	// Without it this process is the only one: it keeps every workspace open
 	// and each queues its own periodic checks.
@@ -185,10 +173,6 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		notFound(w, r)
 		return
 	}
-	if r.URL.Path == "/internal/judge-workspaces" && r.Method == http.MethodGet {
-		g.judgeWorkspaces(w, r)
-		return
-	}
 	if r.URL.Path == "/internal/due" && r.Method == http.MethodPost {
 		g.serveDue(w, r)
 		return
@@ -207,11 +191,15 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		tenant := g.tenants[key]
 		g.mu.Unlock()
 		if tenant != nil {
-			tenant, _ = g.workspace(key)
+			tenant, err = g.workspace(key)
 		} else if g.shared != nil {
-			if exists, err := g.shared.Exists(r.Context(), key); err == nil && exists {
-				tenant, _ = g.workspace(key)
+			if exists, lookupErr := g.shared.Exists(r.Context(), key); lookupErr == nil && exists {
+				tenant, err = g.workspace(key)
 			}
+		}
+		if errors.Is(err, errReviewWorkspaceRetired) {
+			fail(w, http.StatusUnauthorized, "invalid MCP credential")
+			return
 		}
 		if tenant == nil {
 			fail(w, http.StatusServiceUnavailable, "workspace unavailable; retry later")
@@ -241,9 +229,6 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/api/auth/session" && r.Method == http.MethodPost:
 		g.createSession(w, r)
 		return
-	case r.URL.Path == "/api/auth/judge" && r.Method == http.MethodPost:
-		g.registerJudge(w, r)
-		return
 	case r.URL.Path == "/api/auth/logout" && r.Method == http.MethodPost:
 		g.logout(w, r)
 		return
@@ -258,16 +243,9 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	uid := identity.UID
-	if isPassword(identity) && !isJudge(identity) {
-		fail(w, http.StatusForbidden, "judge registration required")
+	if !regularLogin(identity) {
+		fail(w, http.StatusForbidden, "Google sign-in required")
 		return
-	}
-	if isJudge(identity) && !g.judgeActive() {
-		fail(w, http.StatusForbidden, "judge access has expired")
-		return
-	}
-	if isJudge(identity) {
-		r = r.WithContext(context.WithValue(r.Context(), alexaJudgeIdentityKey{}, uid))
 	}
 	if r.URL.Path == "/api/auth/identity" && r.Method == http.MethodGet {
 		digest := sha256.Sum256([]byte(uid))
@@ -284,95 +262,14 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	if isJudge(identity) {
-		settings := tenant.store.ConfiguredSettings()
-		// The judge key is the operator's: it is sent to Token Factory only,
-		// whatever a judge's settings form says.
-		if settings.APIKey != g.options.JudgeAPIKey || settings.ChatProvider != "" || settings.OpenRouterMode || settings.Provider != store.ProviderNebius || settings.Endpoint() != store.NebiusBaseURL {
-			settings.Provider, settings.BaseURL, settings.APIKey = store.ProviderNebius, store.NebiusBaseURL, g.options.JudgeAPIKey
-			settings.ChatProvider = ""
-			settings.OpenRouterMode = false
-			if err := tenant.store.SaveSettings(settings); err != nil {
-				fail(w, http.StatusInternalServerError, "judge settings unavailable")
-				return
-			}
-		}
-		if judgeUseRoute(r) && g.options.ClaimJudgeUse != nil {
-			_, allowed, err := g.options.ClaimJudgeUse(r.Context(), uid, g.options.JudgeMaxUses)
-			if err != nil {
-				fail(w, http.StatusInternalServerError, "judge usage unavailable")
-				return
-			}
-			if !allowed {
-				fail(w, http.StatusTooManyRequests, "judge usage limit reached")
-				return
-			}
-		}
-	}
 	tenant.ServeHTTP(w, r)
 }
 
-func (g *Gateway) registerJudge(w http.ResponseWriter, r *http.Request) {
-	if !g.judgeActive() {
-		fail(w, http.StatusForbidden, "judge registration is closed")
-		return
-	}
-	var body struct {
-		Token string `json:"token"`
-	}
-	if readJSON(r, &body) != nil || subtle.ConstantTimeCompare([]byte(body.Token), []byte(g.options.JudgeInviteToken)) != 1 {
-		fail(w, http.StatusForbidden, "invalid judge invitation")
-		return
-	}
-	idToken := bearer(r.Header.Get("Authorization"))
-	verified, err := g.verifier.VerifyIDToken(r.Context(), idToken)
-	if err != nil || verified.UID == "" || !isPassword(verified) {
-		fail(w, http.StatusUnauthorized, "password account required")
-		return
-	}
-	tenant, err := g.tenant(verified.UID)
-	if err == nil {
-		err = tenant.seedJudgeWorkspace(r.Context())
-	}
-	if err != nil {
-		log.Printf("judge seed %s: %v", workspaceKey(verified.UID), err)
-		fail(w, http.StatusInternalServerError, "judge workspace initialization failed")
-		return
-	}
-	// The shared connection is set up before the claim, so a failure leaves
-	// nothing granted and the judge simply registers again. Without an
-	// operator key, registration works as it did before the shared Hermes.
-	if g.judgeSharedMCP() {
-		if err := g.setUpJudgeWorkspace(r.Context(), verified.UID); err != nil {
-			log.Printf("judge workspace %s: %v", workspaceKey(verified.UID), err)
-			fail(w, http.StatusInternalServerError, "judge workspace initialization failed")
-			return
-		}
-	}
-	if err := g.verifier.SetCustomUserClaims(r.Context(), verified.UID, map[string]interface{}{"judge": true}); err != nil {
-		fail(w, http.StatusInternalServerError, "judge registration failed")
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
-}
+var errReviewWorkspaceRetired = errors.New("review workspace retired")
 
-func (g *Gateway) judgeActive() bool {
-	return g.options.JudgeInviteToken != "" && g.options.JudgeAPIKey != "" && g.options.JudgeMaxUses > 0 && time.Now().Before(g.options.JudgeExpiresAt)
-}
-
-func isPassword(token *auth.Token) bool { return token.Firebase.SignInProvider == "password" }
-func isJudge(token *auth.Token) bool {
-	value, _ := token.Claims["judge"].(bool)
-	return value
-}
-
-func judgeUseRoute(r *http.Request) bool {
-	if r.Method != http.MethodPost {
-		return false
-	}
-	path := r.URL.Path
-	return path == "/api/post" || path == "/api/reply" || path == "/api/personas/build" ||
-		strings.HasSuffix(path, "/routing/check") || strings.HasSuffix(path, "/reply/preview")
+// Legacy invitation claims must not grant ordinary workspace access.
+func regularLogin(token *auth.Token) bool {
+	return token.Firebase.SignInProvider == "google.com" && token.Claims["judge"] != true
 }
 
 // userDeleter is what the Firebase auth client can do beyond verifying: forget
@@ -477,7 +374,7 @@ func (g *Gateway) createSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	verified, err := g.verifier.VerifyIDToken(r.Context(), idToken)
-	if err != nil || verified.UID == "" || (isPassword(verified) && !isJudge(verified)) || (isJudge(verified) && !g.judgeActive()) {
+	if err != nil || verified.UID == "" || !regularLogin(verified) {
 		fail(w, http.StatusForbidden, "account is not allowed")
 		return
 	}
@@ -615,6 +512,12 @@ func (g *Gateway) open(userKey string) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := checkWorkspaceAccess(context.Background(), workspace, userKey); err != nil {
+		if closer, ok := workspace.(io.Closer); ok {
+			_ = closer.Close()
+		}
+		return nil, err
+	}
 	var exports store.ExportTarget
 	if g.options.ExportTarget != nil {
 		exports = g.options.ExportTarget(userKey)
@@ -623,7 +526,7 @@ func (g *Gateway) open(userKey string) (*Server, error) {
 		Alexa: g.options.Alexa,
 		Store: workspace, Catalogue: persona.NewCatalogue(workspace),
 		Version: g.options.Version, Tools: g.options.Tools, Exports: exports,
-		Passive: g.passive(), JudgeMCPKey: g.options.JudgeMCPKey, JudgeActive: g.judgeActive,
+		Passive: g.passive(),
 	}
 	if g.shared != nil {
 		// A workspace here may be closed when idle, so it is woken from
@@ -632,9 +535,49 @@ func (g *Gateway) open(userKey string) (*Server, error) {
 	}
 	tenant := New(options)
 	tenant.workspaceKey = userKey
-	tenant.alexaJudge = g.checkAlexaJudge
-	tenant.judgeAccount = g.judgeAccountActive
 	return tenant, nil
+}
+
+// Old invitation workspaces have registration markers. Reviews provisioned
+// directly for Alexa instead recorded the reviewer's UID on the linked grant.
+func checkWorkspaceAccess(ctx context.Context, workspace store.Workspace, userKey string) error {
+	for _, key := range []string{"judge-english-seed-v1", "judge-shared-mcp"} {
+		marker, err := workspace.SocialValue(ctx, key)
+		if err != nil {
+			return err
+		}
+		if len(marker.Data) > 0 {
+			return errReviewWorkspaceRetired
+		}
+	}
+	value, err := workspace.SocialValue(ctx, alexaCredential)
+	if err != nil {
+		return err
+	}
+	var grant alexaCredentials
+	if len(value.Data) > 0 && json.Unmarshal(value.Data, &grant) == nil {
+		if grant.JudgeUID != "" && workspaceKey(grant.JudgeUID) == userKey ||
+			grant.CodeJudgeUID != nil && *grant.CodeJudgeUID != "" && workspaceKey(*grant.CodeJudgeUID) == userKey {
+			return errReviewWorkspaceRetired
+		}
+	}
+	// The Alexa provisioning command inserted this reserved reply before the
+	// reviewer first signed in or linked a device. Browser post IDs cannot
+	// have this format.
+	var sample timeline.Entry
+	var exists bool
+	if cloud, ok := workspace.(*store.FirestoreWorkspace); ok {
+		sample, exists, err = cloud.CurrentSearchEntry(ctx, "review-example-reply")
+		if err != nil {
+			return err
+		}
+	} else {
+		sample, exists = workspace.Entry("review-example-reply")
+	}
+	if exists && sample.Root == "review-example" && sample.Kind == timeline.KindRemark && sample.Speaker == "routine" {
+		return errReviewWorkspaceRetired
+	}
+	return nil
 }
 
 func requestIsHTTPS(r *http.Request) bool {
@@ -712,7 +655,7 @@ func (g *Gateway) restoreWorkspaces() {
 				if err := g.setAlarm(key, time.Now()); err != nil {
 					log.Printf("wake %s: %v", key, err)
 				}
-			} else if _, err := g.workspace(key); err != nil {
+			} else if _, err := g.workspace(key); err != nil && !errors.Is(err, errReviewWorkspaceRetired) {
 				log.Printf("daily workspace restore: %v", err)
 			}
 		})

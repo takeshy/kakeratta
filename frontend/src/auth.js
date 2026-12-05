@@ -1,11 +1,8 @@
 import { revokeDevicePush } from "./push-client.js";
 import { IDENTITY_KEY, localIdentity, clearLocalUser, localList, localRecord } from "./local-store.js";
-import { el } from "./dom.js";
 import { t } from "./i18n.js";
 import { createGoogleLogin, guestLandingPage, showLogin } from "./login.js";
 
-import { reviewLoginURL, showReviewLogin } from "./review-login.js";
-import { initializeJudgeLanguage, judgeInviteToken, showJudgeLogin } from "./judge-login.js";
 
 let firebaseAuth = null;
 let firebaseSignOut = null;
@@ -32,7 +29,11 @@ async function establishSession(user) {
     method: "POST",
     headers: { Authorization: `Bearer ${idToken}` },
   });
-  if (!response.ok) throw new Error(t("ログインセッションを開始できませんでした。"));
+  if (!response.ok) {
+    const error = new Error(t("ログインセッションを開始できませんでした。"));
+    error.status = response.status;
+    throw error;
+  }
 }
 
 function loginScreen(onLogin, error = "") {
@@ -68,46 +69,16 @@ async function authenticate() {
       if (result?.user) localStorage.removeItem("kakeratta.signedOut");
     }
     const user = await waitForUser(firebaseAuth, authModule.onAuthStateChanged);
-    if (user && new URLSearchParams(location.search).get("review") !== "1" && !judgeInviteToken(location.pathname) && localStorage.getItem("kakeratta.signedOut") !== "1") {
-      await establishSession(user);
-      return true;
-    }
-    const invite = judgeInviteToken(location.pathname);
-    if (invite) {
-      const finish = async user => {
-        const firstToken = await user.getIdToken();
-        const claimed = await fetch("/api/auth/judge", {
-          method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${firstToken}` },
-          body: JSON.stringify({ token: invite }),
-        });
-        if (!claimed.ok) throw new Error("Judge registration is unavailable.");
-        await user.getIdToken(true);
+    if (user && localStorage.getItem("kakeratta.signedOut") !== "1") {
+      try {
         await establishSession(user);
-        await verifyIdentity(true, { reloadOnChange: false });
-        localStorage.removeItem("kakeratta.signedOut");
-        location.replace("/");
-      };
-      showJudgeLogin({
-        register: (email, password) => authModule.createUserWithEmailAndPassword(firebaseAuth, email, password),
-        signIn: (email, password) => authModule.signInWithEmailAndPassword(firebaseAuth, email, password),
-        finish,
-      });
-      return false;
-    }
-    if (new URLSearchParams(location.search).get("review") === "1") {
-      showReviewLogin({
-        signIn: (email, password) => authModule.signInWithEmailAndPassword(firebaseAuth, email, password),
-        establishSession: async user => {
-          try { await establishSession(user); }
-          catch (error) { await authModule.signOut(firebaseAuth); throw error; }
-        },
-        onSuccess: () => {
-          localStorage.removeItem("kakeratta.signedOut");
-          location.replace(reviewLoginURL(location.pathname, location.search, false));
-        },
-        back: reviewLoginURL(location.pathname, location.search, false),
-      });
-      return false;
+        return true;
+      } catch (error) {
+        if (error.status !== 401 && error.status !== 403) throw error;
+        await firebaseSignOut(firebaseAuth);
+        await localRecord("identity", null, "device").catch(() => {});
+        localStorage.removeItem(IDENTITY_KEY);
+      }
     }
     const landing = guestLandingPage(location.pathname, location.search);
     if (landing) {
@@ -127,12 +98,6 @@ async function authenticate() {
       },
     });
     loginScreen(login);
-    if (location.pathname === "/alexa") {
-      document.querySelector("#app").append(el("a", {
-        href: reviewLoginURL(location.pathname, location.search),
-        label: "審査用ログイン",
-      }));
-    }
     return false;
   } catch (error) {
     loginScreen(() => location.reload(), String(error.message || error));
@@ -191,9 +156,8 @@ export function verifyIdentity(force = false, { reloadOnChange = true } = {}) {
   return verification;
 }
 export async function ensureAuthentication() {
-  initializeJudgeLanguage(location.pathname, location.search);
   const cached = localIdentity();
-  if (cached && new URLSearchParams(location.search).get("review") !== "1" && !judgeInviteToken(location.pathname)) {
+  if (cached) {
     enabled = cached.enabled;
     return true;
   }
@@ -208,7 +172,7 @@ export async function ensureAuthentication() {
 }
 export async function reconnectAuthentication() {
   try { return await verifyIdentity(true); } catch (error) {
-    if (error.status === 401 && await authenticate()) return verifyIdentity();
+    if ((error.status === 401 || error.status === 403) && await authenticate()) return verifyIdentity();
     throw error;
   }
 }

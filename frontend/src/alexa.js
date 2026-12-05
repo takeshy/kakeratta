@@ -13,9 +13,9 @@ export async function startAlexaLink({ reconnect = reconnectAuthentication } = {
   try {
     await reconnect();
   } catch (error) {
-    // On 401, reconnectAuthentication has already shown the sign-in screen.
+    // For unauthorized sessions, reconnectAuthentication has already shown the sign-in screen.
     // Reloading the current URL retries other failures without losing OAuth state.
-    if (error.status !== 401) showLogin({ onLogin: () => location.reload(), error: String(error.message || error) });
+    if (error.status !== 401 && error.status !== 403) showLogin({ onLogin: () => location.reload(), error: String(error.message || error) });
     return;
   }
   showAlexaLink();

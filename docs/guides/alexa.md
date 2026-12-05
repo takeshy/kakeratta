@@ -76,7 +76,7 @@ Publication separately requires skill listing information, a privacy policy and 
 
 ## Disconnecting and verification
 
-In kakeratta, use Settings → External integrations → Disconnect Alexa to invalidate access/refresh tokens and pending authorization codes. You can also disable the skill in Alexa. Each workspace has one Alexa connection; completing a new link invalidates previous credentials. Access tokens expire after one hour and refresh tokens 365 days after linking, requiring relinking afterward. Temporary judge accounts cannot link.
+In kakeratta, use Settings → External integrations → Disconnect Alexa to invalidate access/refresh tokens and pending authorization codes. You can also disable the skill in Alexa. Each workspace has one Alexa connection; completing a new link invalidates previous credentials. Access tokens expire after one hour and refresh tokens 365 days after linking, requiring relinking afterward.
 
 After deployment, verify on a real device: unlinked guidance, exactly one timeline post, persona replies, schedules in the account timezone, stopping, and denied data access after disconnecting. Do not record conversation contents or tokens in request logs.
 
@@ -95,16 +95,8 @@ mise exec -- npm --prefix frontend run build
 
 Tests use local signing certificates and stores without Amazon credentials. They do not replace console model builds, Firebase/Google linking round trips or device checks.
 
-## Review without a Google account
-
-Use **Review access** on the linking screen with a pre-provisioned review email/password. OAuth parameters are retained and consent continues in the same browser. See [review account setup](judge-access.md#alexa-certification).
-
 ## Updating interaction models
 
 For post confirmation, corrections and replies, paste the updated JSON into each target locale's JSON Editor and run Save Model / Build Model. Updating the server alone does not add Yes/No and reply intents or slot-elicitation dialogs.
 
 The Japanese model registers the invocation name as `欠片ノート`, matching the transcription observed when saying “かけらノート”. The display name and spoken instructions can remain “かけらノート”; users do not need to enter kanji. Import the updated [ja-JP.json](../../integrations/alexa/ja-JP.json) in the Japanese locale and run Save Model / Build Model. In the Console's Japanese simulator, verify both `欠片ノートを開いて` and `かけらノートを開いて`, then repeat the spoken invocation on a device before resubmitting. This repository change alone does not update Amazon's model, and the user has confirmed Japanese invocation on a device. The user has also confirmed English device invocation with `memory timeline`. This confirms the tested device setup, not all five English locales; rebuild and test any additional target locales separately.
-
-## Certification testing instructions
-
-Templates are available in [English](../../integrations/alexa/testing-instructions-en.txt) and [Japanese](../../integrations/alexa/testing-instructions-ja.txt). Replace email/password placeholders with review credentials and paste them into the private testing-instructions field. They include Help, cancellation before confirmation and an explanation that automatic reminders are not used. See [submission checks and verification record](judge-access.md#submission-instructions-and-final-checks).

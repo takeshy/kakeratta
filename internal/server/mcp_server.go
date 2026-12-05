@@ -199,13 +199,9 @@ func (s *Server) serveMCP(w http.ResponseWriter, r *http.Request) {
 	digest := sha256.Sum256([]byte(key))
 	connectionID := ""
 	for _, row := range rows {
-		if row.Active && len(key) == 64 && same(string(digest[:]), string(row.Digest)) {
+		if row.ID != "judge-shared-hermes" && row.Active && len(key) == 64 && same(string(digest[:]), string(row.Digest)) {
 			connectionID = row.ID
 		}
-	}
-	if connectionID == judgeConnectionID && (s.judgeActive == nil || !s.judgeActive() ||
-		len(s.judgeMCPKey) != 64 || !same(key, s.judgeMCPKey) || !s.isConfiguredJudge(r.Context(), digest)) {
-		connectionID = ""
 	}
 	if r.PathValue("workspace") != s.mcpWorkspace() || connectionID == "" {
 		w.Header().Set("WWW-Authenticate", `Bearer realm="kakeratta-mcp"`)
@@ -326,7 +322,7 @@ func (s *Server) serveMCP(w http.ResponseWriter, r *http.Request) {
 			mcpError(w, message.ID, -32602, "arguments must be an object")
 			return
 		}
-		value, err := s.callMCPTool(context.WithValue(r.Context(), gmailImportPrincipal{}, connectionID != judgeConnectionID), params.Name, params.Arguments)
+		value, err := s.callMCPTool(context.WithValue(r.Context(), gmailImportPrincipal{}, true), params.Name, params.Arguments)
 		if err != nil {
 			result = map[string]any{"isError": true, "content": []any{map[string]string{"type": "text", "text": err.Error()}}}
 		} else {

@@ -1,5 +1,4 @@
 """Run with: python3 -m unittest discover -s tests -p 'test_hermes_*.py'."""
-import importlib.util
 import io
 import json
 import os
@@ -25,7 +24,7 @@ def future_plan_by():
     return (datetime.now(timezone.utc) + timedelta(minutes=15)).isoformat()
 
 
-class JudgeIsolationTest(unittest.TestCase):
+class ConfiguredWorkerTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -33,6 +32,7 @@ class JudgeIsolationTest(unittest.TestCase):
         self.wids = ["a" * 64, "b" * 64]
         self.headers = {"Authorization": "Bearer " + "j" * 64}
         self.cfg = {
+            "agent": {"max_turns": 15},
             "model": {"default": "parent-model"},
             "delegation": {"model": "worker-model", "provider": "custom", "base_url": "https://provider.example/v1", "api_key": "${MODEL_KEY}", "reasoning": "high", "run_budget": 321},
             "mcp_servers": {"kakeratta": {"url": "https://host.example/api/mcp/users/parent"}, "private": {"url": "https://private.example"}},
@@ -48,25 +48,22 @@ class JudgeIsolationTest(unittest.TestCase):
     def url(self, wid):
         return "https://host.example/api/mcp/users/" + wid
 
-    def test_direct_worker_scopes_state_tools_and_urls(self):
-        seen = []
-        def process_one(url, headers, request, cfg, home):
-            generated = yaml.safe_load((cfg["worker_home"] / "config.yaml").read_text())
-            self.assertEqual(set(generated["mcp_servers"]), {"kakeratta"})
-            self.assertEqual(generated["mcp_servers"]["kakeratta"]["url"], url)
-            self.assertEqual(generated["mcp_servers"]["kakeratta"]["headers"], self.headers)
-            self.assertEqual(cfg["toolsets"], "web,kakeratta")
-            self.assertEqual(cfg["model"], "worker-model")
-            state = worker._state_path(home, request["id"])
-            worker._atomic_write(state, json.dumps({"url": url}), mode=0o600)
-            seen.append(state)
-        with patch.object(worker, "process_one", side_effect=process_one):
-            for wid in self.wids:
-                worker.process(self.url(wid), self.headers, [{"id": "same-id", "status": "pending"}], home=self.home, workspace_id=wid)
-        self.assertNotEqual(seen[0], seen[1])
-        self.assertIn(self.wids[0], seen[0].read_text())
-        self.assertIn(self.wids[1], seen[1].read_text())
-        self.assertEqual((self.home / "config.yaml").read_bytes(), self.before)
+    def test_gate_dispatches_only_the_configured_workspace(self):
+        ask = {"id": "ask", "status": "pending"}
+        direct = {"id": "direct", "status": "claimed"}
+        with patch.object(gate, "get_hermes_home", return_value=self.home), \
+             patch.object(gate, "_load_env_file"), \
+             patch.object(gate, "call_tool", return_value={"asks": [ask], "requests": [direct]}) as listed, \
+             patch.object(worker, "spawn_requests") as requests, \
+             patch.object(worker, "spawn_persona_asks") as asks, \
+             patch("sys.stdout", new_callable=io.StringIO) as out:
+            gate.main()
+        url = self.cfg["mcp_servers"]["kakeratta"]["url"]
+        headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
+        listed.assert_called_once_with(url, headers, "list_asks")
+        requests.assert_called_once_with(url, headers, "configured", [direct])
+        asks.assert_called_once_with(url, headers, "configured", [ask])
+        self.assertEqual(json.loads(out.getvalue()), {"wakeAgent": False})
 
     def test_normal_worker_preserves_configured_tools(self):
         with patch.object(worker, "process_one") as run:
@@ -106,7 +103,7 @@ class JudgeIsolationTest(unittest.TestCase):
         with patch.object(worker, "mcp_call", side_effect=mcp_call), \
              patch.object(worker, "session_usage", return_value={"api_call_count": 1, "input_tokens": 1000, "output_tokens": 200}), \
              patch.object(worker, "_run_persona_cli", side_effect=run):
-            worker.process_persona_asks(self.url(self.wids[0]), self.headers, self.wids[0], home=self.home)
+            worker.process_persona_asks(self.url(self.wids[0]), self.headers, "configured", home=self.home)
         self.assertEqual([c[1] for c in calls], ["list_asks", "claim_ask", "submit_answer"])
         self.assertEqual(calls[2][2]["answer"], {"text": "美味しいお店をご紹介します。", "sources": ["e_abc123"], "schedule": False, "unrelated": False})
         self.assertEqual((self.home / "config.yaml").read_bytes(), self.before)
@@ -189,7 +186,7 @@ class JudgeIsolationTest(unittest.TestCase):
         with patch.object(worker, "mcp_call", side_effect=mcp_call), \
              patch.object(worker, "session_usage", return_value={"api_call_count": 1, "input_tokens": 500, "output_tokens": 100}), \
              patch.object(worker, "_run_persona_cli", side_effect=run):
-            worker.process_persona_asks(self.url(self.wids[0]), self.headers, self.wids[0],
+            worker.process_persona_asks(self.url(self.wids[0]), self.headers, "configured",
                                         home=self.home, asks=[{"id": "ask-vl", "status": "pending"}])
         self.assertEqual(worker.model_config(self.cfg)["model"], "worker-model")
         self.assertEqual(yaml.safe_load((self.home / "config.yaml").read_text())["model"]["default"], worker.LEGACY_PARENT_SUPER)
@@ -198,66 +195,6 @@ class JudgeIsolationTest(unittest.TestCase):
         self.cfg["model"]["default"] = worker.LEGACY_PARENT_SUPER
         self.cfg["model"]["base_url"] = "https://other.example/v1"
         self.assertEqual(worker.persona_model_config(self.cfg)["default"], worker.LEGACY_PARENT_SUPER)
-
-    def test_idle_and_failed_workspace_never_invoke_models(self):
-        with patch.dict(os.environ, {"HERMES_HOME": str(self.home), "JUDGE_MCP_KEY": "j" * 64, "JUDGE_WORKSPACES_URL": "https://host.example/internal/judge-workspaces"}), \
-             patch.object(gate, "discover_judges", return_value={wid: self.url(wid) for wid in self.wids}), \
-             patch.object(gate, "call_tool", side_effect=[RuntimeError("offline"), {"asks": [], "requests": []}]) as poll, \
-             patch.object(gate, "update_integration"), \
-             patch.object(worker, "spawn_persona_asks") as asks, \
-             patch.object(worker, "spawn_judge_requests") as requests:
-            gate.judge_tick()
-            self.assertEqual(poll.call_count, 2)
-            asks.assert_not_called()
-            requests.assert_not_called()
-
-    def test_gate_dispatches_each_workspace_without_waiting_for_inference(self):
-        with patch.dict(os.environ, {"HERMES_HOME": str(self.home), "JUDGE_MCP_KEY": "j" * 64, "JUDGE_WORKSPACES_URL": "https://host.example/internal/judge-workspaces"}), \
-             patch.object(gate, "discover_judges", return_value={wid: self.url(wid) for wid in self.wids}), \
-             patch.object(gate, "call_tool", return_value={"asks": [{"id": "ask", "status": "pending"}], "requests": [{"id": "req", "status": "pending"}]}), \
-             patch.object(gate, "update_integration"), \
-             patch.object(worker, "spawn_persona_asks") as asks, \
-             patch.object(worker, "spawn_judge_requests") as requests:
-            gate.judge_tick()
-            self.assertEqual([c.args[2] for c in asks.call_args_list], self.wids)
-            self.assertEqual([c.args[2] for c in requests.call_args_list], self.wids)
-
-    def test_main_polls_both_judge_workspaces_and_configured_owner_workspace(self):
-        self.cfg["mcp_servers"]["kakeratta"]["headers"] = {"Authorization": "Bearer openshell:resolve:env:v1_KAKERATTA_MCP_TOKEN"}
-        self.cfg["agent"] = {"max_turns": 15}
-        (self.home / "config.yaml").write_text(yaml.safe_dump(self.cfg))
-        with patch.dict(os.environ, {"HERMES_HOME": str(self.home), "JUDGE_MCP_KEY": "j" * 64, "JUDGE_WORKSPACES_URL": "https://host.example/internal/judge-workspaces"}), \
-             patch.object(gate, "judge_tick") as jtick, \
-             patch.object(gate, "judge_workspaces") as jdisc, \
-             patch.object(gate, "call_tool", return_value={"asks": [{"id": "owner-ask", "status": "pending"}], "requests": [{"id": "owner-req", "status": "pending"}]}) as poll, \
-             patch.object(worker, "spawn_requests") as requests, \
-             patch.object(worker, "spawn_persona_asks") as asks, \
-             patch.object(worker, "process") as inline_requests, \
-             patch.object(worker, "process_asks") as inline_asks, \
-             patch("sys.stdout", new_callable=io.StringIO) as out:
-            gate.main()
-            jtick.assert_called_once()
-            jdisc.assert_not_called()
-            poll.assert_called_once_with(
-                "https://host.example/api/mcp/users/parent",
-                {"Authorization": "Bearer openshell:resolve:env:v1_KAKERATTA_MCP_TOKEN",
-                 "Content-Type": "application/json", "Accept": "application/json, text/event-stream"},
-                "list_asks",
-            )
-            requests.assert_called_once_with(poll.call_args.args[0], poll.call_args.args[1], "configured", [{"id": "owner-req", "status": "pending"}])
-            asks.assert_called_once_with(poll.call_args.args[0], poll.call_args.args[1], "configured", [{"id": "owner-ask", "status": "pending"}])
-            inline_requests.assert_not_called()
-            inline_asks.assert_not_called()
-            self.assertEqual(json.loads(out.getvalue().strip()), {"wakeAgent": False})
-            # A following tick can poll judges again without executing either
-            # owner's inference handler in the gate process.
-            gate.main()
-            self.assertEqual(jtick.call_count, 2)
-            self.assertEqual(poll.call_count, 2)
-            self.assertEqual(requests.call_count, 2)
-            self.assertEqual(asks.call_count, 2)
-            inline_requests.assert_not_called()
-            inline_asks.assert_not_called()
 
     def test_detached_owner_workers_keep_configured_scope_and_pass_credentials_over_stdin(self):
         for persona in (False, True):
@@ -276,7 +213,7 @@ class JudgeIsolationTest(unittest.TestCase):
                     popen.return_value.stdin.close.assert_called_once()
                     popen.return_value.wait.assert_not_called()
                     popen.return_value.communicate.assert_not_called()
-                    handler = worker.persona_asks_main if persona else worker.judge_requests_main
+                    handler = worker.persona_asks_main if persona else worker.requests_main
                     with patch("sys.stdin", io.StringIO(payload)), \
                          patch.dict(os.environ, {"HERMES_HOME": str(self.home)}), \
                          patch.object(worker, "process_one") as direct, \
@@ -303,31 +240,7 @@ class JudgeIsolationTest(unittest.TestCase):
                             ask.assert_not_called()
                     finally:
                         lock.close()
-        self.assertFalse((self.home / "kakeratta-judge-workspaces").exists())
         self.assertEqual((self.home / "config.yaml").read_bytes(), self.before)
-
-    def test_discovery_refuses_cross_origin_and_redirects(self):
-        response = io.BytesIO(json.dumps({"workspaces": [{"workspaceId": self.wids[0], "mcpUrl": "https://evil.example/mcp"}]}).encode())
-        with patch.object(gate.urllib.request, "build_opener") as opener:
-            opener.return_value.open.return_value = response
-            with self.assertRaises(ValueError):
-                gate.discover_judges("https://host.example/internal/judge-workspaces", self.headers)
-        with self.assertRaises(ValueError):
-            gate.NoRedirect().redirect_request(None, None, 302, "", {}, "https://evil.example")
-
-    def test_workspace_locks_and_paths_do_not_collide(self):
-        a, b = [worker._judge_root(self.home, wid) for wid in self.wids]
-        first = worker.acquire_lock(a)
-        try:
-            self.assertIsNone(worker.acquire_lock(a))
-            other = worker.acquire_lock(b)
-            self.assertIsNotNone(other)
-            other.close()
-        finally:
-            first.close()
-        with self.assertRaises(ValueError):
-            worker._judge_root(self.home, "../other")
-
 
 class PersonaBudgetTest(unittest.TestCase):
     def setUp(self):

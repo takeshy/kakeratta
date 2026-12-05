@@ -107,7 +107,7 @@ Replace the placeholder with the issued key, then restart Hermes. Keep it out of
 
 If Hermes runs on another machine or inside a container, `127.0.0.1` refers to Hermes itself. Provide SSH port forwarding that preserves the configured origin, or run Bridge behind your own HTTPS server. Hosts that differ from `publicUrl` are rejected to prevent DNS rebinding. For NemoClaw, configure sandbox connectivity and its network policy as well; the kakeratta setup script does not configure the separate Bridge connection for you.
 
-To use Bridge from kakeratta's direct-request worker, add `google_bridge` to Hermes's existing `kakeratta_worker.mcp_servers` extension setting. Workers using extra MCP servers do not automatically retry failed inference under the existing rules. Extra MCP servers remain excluded from shared judge workers and persona-ask homes. No changes to the distributed worker or kakeratta implementation are required.
+To use Bridge from kakeratta's direct-request worker, add `google_bridge` to Hermes's existing `kakeratta_worker.mcp_servers` extension setting. Workers using extra MCP servers do not automatically retry failed inference under the existing rules. Extra MCP servers remain excluded from persona-ask homes. No changes to the distributed worker or kakeratta implementation are required.
 
 | Tool | Example input |
 | --- | --- |

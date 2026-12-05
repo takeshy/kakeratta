@@ -93,7 +93,7 @@ mcp_servers:
 
 Hermesが別の端末やコンテナにある場合、127.0.0.1はHermes自身を指します。同じoriginになるSSHポート転送を用意するか、自分のHTTPSサーバーで起動してください。publicUrlと異なるHostはDNS rebinding対策で拒否します。NemoClawではサンドボックスからの接続経路と通信ポリシーも設定してください。kakeratta用の構築スクリプトは別のBridge接続まで自動設定しません。
 
-kakerattaの直接依頼workerから使う場合は、Hermesの`kakeratta_worker.mcp_servers`に`google_bridge`を追加する既存の拡張設定を利用できます。追加MCPを指定したworkerは既存ルール上、失敗した推論を自動再実行しません。共有judge workerとpersona-ask homeには追加MCPを渡さない既存の分離を維持します。kakeratta配布workerやkakeratta本体への実装変更は不要です。
+kakerattaの直接依頼workerから使う場合は、Hermesの`kakeratta_worker.mcp_servers`に`google_bridge`を追加する既存の拡張設定を利用できます。追加MCPを指定したworkerは既存ルール上、失敗した推論を自動再実行しません。persona-ask homeには追加MCPを渡さない既存の分離を維持します。kakeratta配布workerやkakeratta本体への実装変更は不要です。
 
 | ツール | 入力の例 |
 | --- | --- |

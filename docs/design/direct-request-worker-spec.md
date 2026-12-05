@@ -63,7 +63,7 @@ Wake Gate (check_kakeratta_gate.py)
   → wakeAgent: true only for pending persona asks; otherwise false
 ```
 
-The parent Super never wakes for direct requests. A nonblocking `flock` on `kakeratta/worker.lock` permits one worker process per workspace. Shared judge workspaces have separate state, audit and lock directories. Their persona asks also run in separate processes with workspace-specific Hermes homes, without waking the parent; the flow above describes ordinary connections. Idle ticks run only the gate and make no model call.
+The parent Super never wakes for direct requests. A nonblocking `flock` on `kakeratta/worker.lock` permits one worker process per workspace. Persona asks run in separate processes with dedicated Hermes homes. Idle ticks run only the gate and make no model call.
 
 ### 2. Dedicated Hermes home and tool boundaries
 

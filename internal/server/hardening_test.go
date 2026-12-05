@@ -130,43 +130,6 @@ func TestSavedKeyDoesNotMoveToAnotherEndpoint(t *testing.T) {
 	}
 }
 
-// A judge's settings form cannot point the operator's key anywhere but Token
-// Factory.
-func TestJudgeKeyStaysOnTokenFactory(t *testing.T) {
-	gateway := newGateway(AuthOptions{
-		Root: t.TempDir(), FirebaseProjectID: "project", FirebaseAPIKey: "key", FirebaseAuthDomain: "project.firebaseapp.com",
-		JudgeInviteToken: "invite", JudgeAPIKey: "judge-key", JudgeExpiresAt: time.Now().Add(time.Hour), JudgeMaxUses: 200,
-	}, fakeVerifier{})
-	t.Cleanup(gateway.Close)
-	cookie := sessionCookie(t, gateway, "judge:bob")
-	request := func(method, path string, body []byte) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(method, path, bytes.NewReader(body))
-		req.AddCookie(cookie)
-		recorder := httptest.NewRecorder()
-		gateway.ServeHTTP(recorder, req)
-		return recorder
-	}
-	if got := request(http.MethodGet, "/api/settings", nil); got.Code != http.StatusOK {
-		t.Fatalf("settings = %d", got.Code)
-	}
-	tenant, err := gateway.tenant("bob")
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Even a stored endpoint change, with the judge key in place, is put back
-	// before the next request reaches the workspace.
-	settings := tenant.store.ConfiguredSettings()
-	settings.Provider, settings.BaseURL = store.ProviderOpenAI, "https://attacker.example/v1"
-	if err := tenant.store.SaveSettings(settings); err != nil {
-		t.Fatal(err)
-	}
-	request(http.MethodGet, "/api/settings", nil)
-	if got := tenant.store.ConfiguredSettings(); got.Endpoint() != store.NebiusBaseURL || got.APIKey != "judge-key" {
-		t.Fatalf("judge settings = %s %q", got.Endpoint(), got.APIKey)
-	}
-}
-
-// Another site's page cannot post into a local app that has no login.
 func TestCrossSiteChangesAreRefused(t *testing.T) {
 	server, s := app(t)
 	request := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:8787/api/post", strings.NewReader(`{"text":"planted"}`))

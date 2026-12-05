@@ -28,10 +28,6 @@ func (fakeVerifier) VerifyIDToken(_ context.Context, token string) (*auth.Token,
 	return fakeToken(token), nil
 }
 
-func (fakeVerifier) SetCustomUserClaims(context.Context, string, map[string]interface{}) error {
-	return nil
-}
-
 func fakeToken(value string) *auth.Token {
 	provider := "google.com"
 	claims := map[string]interface{}{}
@@ -96,72 +92,22 @@ func TestGatewayRequiresLoginAndSeparatesUsers(t *testing.T) {
 	}
 }
 
-type judgeVerifier struct {
-	fakeVerifier
-	claimed string
-}
-
-func (v *judgeVerifier) GetUser(_ context.Context, uid string) (*auth.UserRecord, error) {
-	return &auth.UserRecord{UserInfo: &auth.UserInfo{UID: uid}, CustomClaims: map[string]interface{}{"judge": v.claimed == uid}}, nil
-}
-
-func (v *judgeVerifier) SetCustomUserClaims(_ context.Context, uid string, claims map[string]interface{}) error {
-	if claims["judge"] == true {
-		v.claimed = uid
-	}
-	return nil
-}
-
-func TestJudgeRegistrationRequiresInviteAndPasswordThenAllowsClaimedSession(t *testing.T) {
-	verifier := &judgeVerifier{}
-	gateway := newGateway(AuthOptions{
-		Root: t.TempDir(), FirebaseProjectID: "project", FirebaseAPIKey: "key", FirebaseAuthDomain: "project.firebaseapp.com",
-		JudgeInviteToken: "secret-invite", JudgeAPIKey: "judge-key", JudgeExpiresAt: time.Now().Add(time.Hour), JudgeMaxUses: 200,
-	}, verifier)
-	t.Cleanup(gateway.Close)
-
-	register := func(token, invite string) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(http.MethodPost, "/api/auth/judge", strings.NewReader(`{"token":"`+invite+`"}`))
-		req.Header.Set("Content-Type", "application/json")
+func TestRetiredReviewLogin(t *testing.T) {
+	g := testGateway(t)
+	for _, token := range []string{"judge:reviewer", "password:reviewer"} {
+		req := httptest.NewRequest("POST", "/api/auth/session", nil)
 		req.Header.Set("Authorization", "Bearer "+token)
-		res := httptest.NewRecorder()
-		gateway.ServeHTTP(res, req)
-		return res
-	}
-	if got := register("password:alice", "wrong"); got.Code != http.StatusForbidden {
-		t.Fatalf("wrong invite = %d", got.Code)
-	}
-	if got := register("alice", "secret-invite"); got.Code != http.StatusUnauthorized {
-		t.Fatalf("google registration = %d", got.Code)
-	}
-	if got := register("password:alice", "secret-invite"); got.Code != http.StatusNoContent || verifier.claimed != "alice" {
-		t.Fatalf("registration = %d, claim = %q", got.Code, verifier.claimed)
-	}
-
-	denied := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/api/auth/session", nil)
-	req.Header.Set("Authorization", "Bearer password:alice")
-	gateway.ServeHTTP(denied, req)
-	if denied.Code != http.StatusForbidden {
-		t.Fatalf("unclaimed password session = %d", denied.Code)
-	}
-	if cookie := sessionCookie(t, gateway, "judge:alice"); cookie.Name != authCookieName {
-		t.Fatalf("judge cookie = %+v", cookie)
-	}
-}
-
-func TestJudgeUseRoutesAreLimitedToAIStartingActions(t *testing.T) {
-	for _, tc := range []struct {
-		method, path string
-		charged      bool
-	}{
-		{http.MethodPost, "/api/post", true}, {http.MethodPost, "/api/reply", true},
-		{http.MethodPost, "/api/personas/build", true}, {http.MethodPost, "/api/entry/x/routing/check", true},
-		{http.MethodPost, "/api/entry/x/reply/preview", true}, {http.MethodGet, "/api/timeline", false},
-		{http.MethodPut, "/api/settings", false},
-	} {
-		if got := judgeUseRoute(httptest.NewRequest(tc.method, tc.path, nil)); got != tc.charged {
-			t.Errorf("%s %s = %v", tc.method, tc.path, got)
+		w := httptest.NewRecorder()
+		g.ServeHTTP(w, req)
+		if w.Code < 400 {
+			t.Fatalf("accepted retired session: %d", w.Code)
+		}
+		req = httptest.NewRequest("GET", "/api/auth/identity", nil)
+		req.AddCookie(&http.Cookie{Name: authCookieName, Value: "session:" + token})
+		w = httptest.NewRecorder()
+		g.ServeHTTP(w, req)
+		if w.Code < 400 {
+			t.Fatal("accepted existing retired cookie")
 		}
 	}
 }
