@@ -2,12 +2,25 @@ package persona
 
 import (
 	"context"
+	"regexp"
+	"strings"
 	"time"
 
 	"github.com/takeshy/kakeratta/internal/llm"
 	"github.com/takeshy/kakeratta/internal/store"
 	"github.com/takeshy/kakeratta/internal/timeline"
 )
+
+// A direct search command supplies its own query. Other questions still let
+// the persona decide whether it needs a search and formulate the query.
+var explicitSearchCommand = regexp.MustCompile(`(?i)^(?:[@＠]\S+\s+)?(?:(?:web|ウェブ|google)検索(?:を実行して|してください|して)[、,:：\s]+|(?:please\s+)?search the web for\s+)(.+)$`)
+
+func directSearchQuery(text string) string {
+	if m := explicitSearchCommand.FindStringSubmatch(strings.TrimSpace(text)); m != nil {
+		return strings.TrimSpace(m[1])
+	}
+	return ""
+}
 
 // This definition is transient: direct questions do not install a persona,
 // accumulate private notes, or acquire background schedules.
@@ -51,7 +64,9 @@ func (r *Runner) deliverBuiltinAgent(outer context.Context, entry timeline.Entry
 	settings.ExternalAgent.Paused = true
 	// Direct built-in questions use Super VL for the combined read/answer
 	// loop. Explicit depth wording still selects the configured Ultra slot.
-	settings.MiddleModel = store.NemotronSuperVL
+	if settings.ChatProvider == "" {
+		settings.MiddleModel = store.NemotronSuperVL
+	}
 	skill := builtinAgent()
 	skill.Name = timeline.BuiltinAIName(entry.Language)
 	names := map[string]string{}

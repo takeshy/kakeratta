@@ -172,7 +172,7 @@ func proposePhase(ctx context.Context, client *llm.Client, model, phase, system,
 			return Workflow{}, &rec, err
 		}
 		rec.Rounds++
-		messages = append(messages, llm.Message{Role: "assistant", Content: reply.Content, Calls: reply.Calls})
+		messages = append(messages, reply.AssistantMessage())
 		if len(reply.Calls) == 0 {
 			rec.Stalls++
 			retries++

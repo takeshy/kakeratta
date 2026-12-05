@@ -149,3 +149,16 @@ func TestBuiltinAgentReadsHelpForAppQuestion(t *testing.T) {
 		t.Fatalf("schedules=%+v err=%v", schedules, err)
 	}
 }
+
+func TestDirectSearchCommand(t *testing.T) {
+	for _, tc := range []struct{ post, query string }{
+		{"@ai Web検索を実行して、JAXA の公式サイトを教えて。", "JAXA の公式サイトを教えて。"},
+		{"@ai please search the web for JAXA news", "JAXA news"},
+		{"@ai Web検索の設定はどこ？", ""},
+		{"@ai Web検索してはいけません", ""},
+	} {
+		if got := directSearchQuery(tc.post); got != tc.query {
+			t.Errorf("%q: got %q, want %q", tc.post, got, tc.query)
+		}
+	}
+}

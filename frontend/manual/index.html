@@ -101,7 +101,7 @@
           <h2>1. はじめる</h2>
           <ol>
             <li><a href="/?login=1" data-lang-link>アプリを開きます</a>。Google アカウントでログインします。認証後は「ログインを完了しています…」を表示し、完了すると自動で画面が切り替わります。データはあなたのアカウントにだけ結びつき、ほかの人からは見えません。</li>
-            <li>右上の <strong>設定</strong> を開き、<a href="https://tokenfactory.nebius.com/" rel="noopener">Nebius Token Factory</a> で発行した <strong>API キー</strong> を入力します。「接続できました」と出れば準備完了です。</li>
+            <li>右上の <strong>設定</strong> を開き、<a href="https://tokenfactory.nebius.com/" rel="noopener">Nebius Token Factory</a> で発行した <strong>API キー</strong> を入力します。他の接続先は <a href="#ja-model-list">AI のモデル</a>で設定手順を確認できます。「接続できました」と出れば準備完了です。</li>
             <li>新しいアカウントでは、sona・インフォグラフィックの 2 人が最初から有効です。</li>
             <li>欄に一言書いて <strong>流す</strong>。これが最初のかけらです。</li>
           </ol>
@@ -204,7 +204,7 @@
                 <tbody>
                   <tr><td><a href="#ja-tool-timeline_search"><code>timeline_search</code></a></td><td>過去のかけらを検索</td><td>すべての担当</td></tr>
                   <tr><td><a href="#ja-tool-records"><code>records</code></a></td><td>前のかけらの記録を探す（記憶の保存は本体が行う）</td><td>記憶がオンの担当</td></tr>
-                  <tr><td><a href="#ja-tool-web_search"><code>web_search</code></a></td><td>Web 検索</td><td>道具に追加した担当。Tavily の API キー</td></tr>
+                  <tr><td><a href="#ja-tool-web_search"><code>web_search</code></a></td><td>Web 検索</td><td>道具に追加した担当。設定で選んだ検索サービス</td></tr>
                   <tr><td><a href="#ja-tool-place_search"><code>place_search</code></a></td><td>店や場所を探す</td><td>道具に追加した担当</td></tr>
                   <tr><td><a href="#ja-tool-weather_forecast"><code>weather_forecast</code></a></td><td>現在の天気と天気予報</td><td>道具に追加した担当。地域名または投稿の位置情報</td></tr>
                   <tr><td><a href="#ja-tool-schedule"><code>schedule</code></a></td><td>自分が起きる時刻を預ける</td><td>道具に追加した担当</td></tr>
@@ -223,7 +223,7 @@
             <p>例：「@tabe 前に行きたいって言ってたラーメン屋、どこだっけ」</p>
 
             <h4 id="ja-tool-web_search">Web検索 — web_search</h4>
-            <p>ニュースや技術情報などを検索し、結果のリンクを出典として付けます。<strong>設定 → Web検索</strong> に Tavily の API キーを入れて使います（AI の API キーとは別）。検索結果の要約を使うので、リンク先の全文を読むとは限りません。</p>
+            <p>ニュースや技術情報などを検索し、結果のリンクを出典として付けます。<strong>設定 → Web検索</strong> に Tavily の API キーを入れて使います（AI の API キーとは別）。検索結果の要約を使うので、リンク先の全文を読むとは限りません。</p><p>「設定 → Web検索 → 検索サービス」で、OpenAI は OpenAI Web Search、Gemini は Google Search に切り替えられます。初期値は Tavily です。内蔵検索には選択中のプロバイダーの API キーと検索対応の標準モデルを使います。Google の回答は出典と検索候補を本人のタイムラインに表示します。初回は自動で検索し、次回からは本人の履歴に保存した回答本文を再検索せずに表示します。検索候補と出典一覧は初回に表示します。</p>
             <p>例：「@shiori この本の著者についてWebで調べて」</p>
 
             <h4 id="ja-tool-place_search">店舗・場所検索 — place_search</h4>
@@ -816,6 +816,7 @@ mise exec -- go run ./tools/google-bridge/cmd/google-bridge</code></pre>
           <h2>10. モデルや料金を確認する</h2>
           <p>どの処理にどのモデルを使うか、接続先の切り替え、月ごとの利用金額の見方と、費用の目安を説明します。</p>
           <h3 id="ja-model-list">AI のモデル</h3>
+          <p>設定 → モデル → AIプロバイダーで接続先を選びます。OpenAI・Gemini では API キーを入力して「モデル一覧を取得」を押します。モデルの候補は、現在の選択と各シリーズの新しい汎用モデルに絞って表示します。ほかのモデルは名前で検索するか、「すべてのモデルを表示」から選べます。ツール呼び出しに対応した「標準モデル」を選び、「標準モデルの接続確認」で短いツール呼び出しを試せます。振り分けの初期値は OpenRouter が Jev、OpenAI が Decisions（gpt-6-luna）、Gemini が Decisions（gemini-decision-1）です。「Routerモデル」で通常モデルにも変更できます。High・Low・画像解析は用途別に変更できます。画像解析には画像入力対応のモデルが必要です。キーとモデルは接続先ごとに保存されます。意味検索には従来の Embedding 接続を使います。</p>
           <p>Nebius Token Factory では、用途ごとに次のモデルを使います。設定画面で選ぶ必要はありません。</p>
           <div class="table-scroll">
             <table>
@@ -837,11 +838,11 @@ mise exec -- go run ./tools/google-bridge/cmd/google-bridge</code></pre>
           <h3 id="ja-ai-model">@ai が使うモデル</h3>
           <p><code>@ai</code> への質問は、ふだん Nemotron 3.5 Super VL で調べて答え、「詳しく」などの言葉があると Ultra で答えます。担当ごとの「常に熟考する」の設定には左右されません。金額は AI利用状況の「@ai」の行に入ります。</p>
           <h3 id="ja-openrouter">OpenRouter を使う</h3>
-          <p><strong>設定 → モデル → OpenRouterを使う</strong> で API キーを入れて接続確認します。</p>
+          <p><strong>設定 → モデル → AIプロバイダー → OpenRouter</strong> で API キーを入れて接続確認します。</p>
           <ul>
-            <li><strong>OpenRouterを使う</strong> にチェックすると、Router・High・Middle・Low・画像解析に OpenRouter を使います。チェックを外してもAPIキーとモデル選択は残るので、切り替えて比較できます。</li>
+            <li><strong>OpenRouter</strong> を選ぶと、Router・High・Middle・Low・画像解析に OpenRouter を使います。他の接続先に切り替えてもAPIキーとモデル選択は残るので、切り替えて比較できます。</li>
             <li>接続確認後、<strong>画像解析モデル</strong> で画像入力に対応したモデルを検索・選択できます。未設定時は従来どおり <strong>GLM-5.3-Flash</strong> を使います。選択は OpenRouter をオフにしても保持します。</li>
-            <li>振り分けに Jev を使うには、<strong>Routerモデル</strong> で <strong>~typesafe/jev-latest</strong> を選択します。Jev は判定理由を表示しません。</li>
+            <li>OpenRouter の <strong>Routerモデル</strong> の初期値は Jev（<strong>~typesafe/jev-latest</strong>）です。Jev は判定理由を表示しません。</li>
             <li>OpenRouter で選べるのは Router・High・Middle・Low・画像解析の枠で、各枠に任意のモデルを指定できます。意味検索の Embedding は切り替わらず、OpenRouter を使うときも Nebius の API キーで Qwen3-Embedding-8B を使います。</li>
           </ul>
           <h3 id="ja-usage">月ごとのAI利用状況</h3>
@@ -854,7 +855,7 @@ mise exec -- go run ./tools/google-bridge/cmd/google-bridge</code></pre>
           <ul>
             <li><strong>深い回答</strong>：「詳しく」「ちゃんと調べて」などの依頼は、Super VL で何度も調べて Ultra で答えます。<strong>常に熟考する</strong> 担当は、「詳しく」がなくても Super VL で調べて答えます。どちらも通常の数倍かかります。</li>
             <li><strong>複数の担当</strong>：1つの投稿が複数の担当に届くと、担当ごとに回答と記録の処理が走ります。有効な担当が多いほど、振り分けの入力も長くなります。</li>
-            <li><strong>Web検索</strong>：検索結果がモデルへの入力に加わります。Tavily の検索料金は別で、AI利用状況の金額には含みません（回数だけ表示します）。</li>
+            <li><strong>Web検索</strong>：Tavily と OpenAI の検索結果は担当が回答に使います。Google 検索の回答は本人のタイムラインに直接表示します。Tavily の検索料金は別で、AI利用状況の金額には含みません（回数だけ表示します）。</li>
             <li><strong>記憶と履歴の量</strong>：担当は毎回、今の事実と最近の記録を読むので、記憶が育つほど1回の入力が増えます。</li>
             <li><strong>定期処理</strong>：毎日のチェックイン、今日のまとめ・今月のまとめ、予定による起床は、投稿とは別に動きます。</li>
           </ul>
@@ -878,7 +879,7 @@ mise exec -- go run ./tools/google-bridge/cmd/google-bridge</code></pre>
           <h2>11. 設定・データを管理する</h2>
           <figure>
             <img src="/captures/ja/settings.png" alt="設定パネル" loading="lazy" width="390" height="3008" />
-            <figcaption>設定パネル。上から順に並び、OpenRouter・音声・外部連携は押して開く行になっています。利用停止はいちばん下です。</figcaption>
+            <figcaption>設定パネル。上から順に並び、音声・外部連携は押して開く行になっています。利用停止はいちばん下です。</figcaption>
           </figure>
           <h3>どこに何があるか</h3>
           <div class="table-scroll">
@@ -886,8 +887,8 @@ mise exec -- go run ./tools/google-bridge/cmd/google-bridge</code></pre>
               <thead><tr><th>場所</th><th>項目</th></tr></thead>
               <tbody>
                 <tr><td>プロフィール</td><td>表示名、自分のアイコン（絵文字・写真）</td></tr>
-                <tr><td>モデル</td><td>AI の API キー、<a href="#ja-openrouter">OpenRouter を使う</a>（開いて使う）</td></tr>
-                <tr><td>Web検索</td><td>Tavily の API キー（<a href="#ja-tool-web_search">Web検索</a>を使う場合）</td></tr>
+                <tr><td>モデル</td><td>AIプロバイダー、API キー、用途別モデル（<a href="#ja-openrouter">OpenRouter の設定</a>）</td></tr>
+                <tr><td>Web検索</td><td>検索サービスと認証情報（<a href="#ja-tool-web_search">Web検索</a>を使う場合）</td></tr>
                 <tr><td>AI利用状況</td><td><a href="#ja-usage">月ごとの金額と内訳</a></td></tr>
                 <tr><td>この端末</td><td>表示言語、文字サイズ、<a href="#ja-push">リマインダーのPush通知</a>、ホーム画面への追加手順（スマホ）</td></tr>
                 <tr><td>入力</td><td>入力をマークダウンとして扱う</td></tr>
@@ -1005,7 +1006,7 @@ mise exec -- go run ./tools/google-bridge/cmd/google-bridge</code></pre>
           <h2>1. Get started</h2>
           <ol>
             <li><a href="/?login=1" data-lang-link>Open the app</a>. Sign in with your Google account. After approval, “Completing sign-in…” stays visible until the app opens automatically. Your data is tied to your account and nobody else can see it.</li>
-            <li>Open <strong>Settings</strong> at the top right and enter an <strong>API key</strong> from <a href="https://tokenfactory.nebius.com/" rel="noopener">Nebius Token Factory</a>. “Connected” means you are ready.</li>
+            <li>Open <strong>Settings</strong> at the top right and enter an <strong>API key</strong> from <a href="https://tokenfactory.nebius.com/" rel="noopener">Nebius Token Factory</a>. For another provider, see <a href="#en-model-list">AI models</a>. “Connected” means you are ready.</li>
             <li>New accounts start with two personas active: sona and the infographic persona.</li>
             <li>Write a line in the box and press <strong>Post</strong>. That is your first fragment.</li>
           </ol>
@@ -1108,7 +1109,7 @@ mise exec -- go run ./tools/google-bridge/cmd/google-bridge</code></pre>
                 <tbody>
                   <tr><td><a href="#en-tool-timeline_search"><code>timeline_search</code></a></td><td>Search past fragments</td><td>Every persona</td></tr>
                   <tr><td><a href="#en-tool-records"><code>records</code></a></td><td>Find older fragment records (the app keeps the memory)</td><td>Memory-enabled personas</td></tr>
-                  <tr><td><a href="#en-tool-web_search"><code>web_search</code></a></td><td>Search the Web</td><td>Personas it is added to; Tavily API key</td></tr>
+                  <tr><td><a href="#en-tool-web_search"><code>web_search</code></a></td><td>Search the Web</td><td>Personas with this tool and a configured search service</td></tr>
                   <tr><td><a href="#en-tool-place_search"><code>place_search</code></a></td><td>Find shops and places</td><td>Personas it is added to</td></tr>
                   <tr><td><a href="#en-tool-weather_forecast"><code>weather_forecast</code></a></td><td>Current weather and forecasts</td><td>Personas it is added to; a place name or location on the post</td></tr>
                   <tr><td><a href="#en-tool-schedule"><code>schedule</code></a></td><td>Pick its own wake time</td><td>Personas it is added to</td></tr>
@@ -1127,7 +1128,7 @@ mise exec -- go run ./tools/google-bridge/cmd/google-bridge</code></pre>
             <p>Try: “@tabe Which ramen place did I say I wanted to try?”</p>
 
             <h4 id="en-tool-web_search">Web search — web_search</h4>
-            <p>Searches news, technical information and more, and cites result links as sources. Save a Tavily API key under <strong>Settings → Web search</strong> (separate from the AI key). It works from result summaries and does not necessarily read whole pages.</p>
+            <p>Searches news, technical information and more, and cites result links as sources. Save a Tavily API key under <strong>Settings → Web search</strong> (separate from the AI key). It works from result summaries and does not necessarily read whole pages.</p><p>Under Settings → Web search → Search service, OpenAI and Gemini users can select OpenAI Web Search and Google Search respectively. Tavily is the default. Built-in search uses the active provider’s key and a search-capable default model. The private timeline displays Google’s answer with its sources and suggestions. The first view searches automatically. Later views load the saved answer text from private chat history, including after switching providers. Only the live answer shows Google’s supplied source list and search suggestions.</p>
             <p>Try: “@shiori Search the Web for this book's author.”</p>
 
             <h4 id="en-tool-place_search">Place search — place_search</h4>
@@ -1720,6 +1721,7 @@ mise exec -- go run ./tools/google-bridge/cmd/google-bridge</code></pre>
           <h2>10. Check models and cost</h2>
           <p>Which model does which job, switching providers, reading the monthly cost, and what a post costs.</p>
           <h3 id="en-model-list">AI models</h3>
+          <p>Under Settings → Models → AI provider, select a provider. For OpenAI or Gemini, enter its API key and click Load models. Model pickers initially show the saved selection and a shortlist of general-purpose models. Search by ID or choose “Show all models” to find other entries in the provider catalog. Select a Default model with tool calling and click Test default model to send a short function call. High, Low and image analysis use the default model until you choose an override. The initial Router is Jev on OpenRouter, OpenAI Decisions (gpt-6-luna) on OpenAI, and Gemini Decisions (gemini-decision-1) on Gemini. Choose a regular Router model to override it. Image analysis needs image input. Each provider keeps its own key and selections. Semantic search continues to use the separately configured embedding connection.</p>
           <p>With Nebius Token Factory these models are used for each job; there is nothing to choose in Settings.</p>
           <div class="table-scroll">
             <table>
@@ -1741,11 +1743,11 @@ mise exec -- go run ./tools/google-bridge/cmd/google-bridge</code></pre>
           <h3 id="en-ai-model">Models @ai uses</h3>
           <p>Questions to <code>@ai</code> are researched and answered on Nemotron 3.5 Super VL, or answered on Ultra when you ask “in detail.” Personas' Always think deeply setting does not affect it. Its cost appears on the @ai row of AI usage.</p>
           <h3 id="en-openrouter">Using OpenRouter</h3>
-          <p>Under <strong>Settings → Models → Use OpenRouter</strong>, enter an API key and check the connection.</p>
+          <p>Under <strong>Settings → Models → AI provider → OpenRouter</strong>, enter an API key and check the connection.</p>
           <ul>
-            <li>Check <strong>Use OpenRouter</strong> to use OpenRouter for Router, High, Middle, Low, and image analysis. Unchecking retains the API key and model choices, so you can switch providers for comparison.</li>
+            <li>Select <strong>OpenRouter</strong> to use OpenRouter for Router, High, Middle, Low, and image analysis. Switching providers retains the API key and model choices, so you can switch providers for comparison.</li>
             <li>After checking the connection, use <strong>Image analysis model</strong> to search for and select a model that supports image input. Unset selections use <strong>GLM-5.3-Flash</strong>, as before. Turning OpenRouter off retains your selection.</li>
-            <li>For Jev routing, select <strong>~typesafe/jev-latest</strong> as the <strong>Router model</strong>. Jev does not show decision reasons.</li>
+            <li>The OpenRouter <strong>Router model</strong> defaults to Jev (<strong>~typesafe/jev-latest</strong>). Jev does not show decision reasons.</li>
             <li>OpenRouter covers the Router, High, Middle, Low and image-analysis slots, and each can be any model you choose. Meaning-search embeddings do not switch: they stay on Qwen3-Embedding-8B with your Nebius API key even with OpenRouter on.</li>
           </ul>
           <h3 id="en-usage">Monthly AI usage</h3>
@@ -1758,7 +1760,7 @@ mise exec -- go run ./tools/google-bridge/cmd/google-bridge</code></pre>
           <ul>
             <li><strong>Deep answers</strong>: requests like “in detail” research several times on Super VL and answer on Ultra. Personas with <strong>Always think deeply</strong> research and answer on Super VL even without “in detail”. Either costs several times an ordinary reply.</li>
             <li><strong>Several personas</strong>: a post that reaches several personas runs an answer and a record for each. More active personas also lengthen the routing input.</li>
-            <li><strong>Web search</strong>: results are added to the model input. Tavily's search fee is separate and not in the AI usage amount (only the count is shown).</li>
+            <li><strong>Web search</strong>: Tavily and OpenAI results are used by the answering persona. Google Search answers appear directly on the private timeline. Tavily's search fee is separate and not in the AI usage amount (only the count is shown).</li>
             <li><strong>Memory and history</strong>: each turn reads the current facts and recent records, so input grows as memory does.</li>
             <li><strong>Scheduled work</strong>: daily check-ins, the day's and month's summaries and scheduled wakes run apart from your posts.</li>
           </ul>
@@ -1782,7 +1784,7 @@ mise exec -- go run ./tools/google-bridge/cmd/google-bridge</code></pre>
           <h2>11. Manage settings and data</h2>
           <figure>
             <img src="/captures/en/settings.png" alt="The Settings panel" loading="lazy" width="390" height="3082" />
-            <figcaption>The Settings panel, top to bottom. OpenRouter, Voice and Integrations are rows that open when tapped; Close account is at the very bottom.</figcaption>
+            <figcaption>The Settings panel, top to bottom. Voice and Integrations are rows that open when tapped; Close account is at the very bottom.</figcaption>
           </figure>
           <h3>Where things are</h3>
           <div class="table-scroll">
@@ -1790,8 +1792,8 @@ mise exec -- go run ./tools/google-bridge/cmd/google-bridge</code></pre>
               <thead><tr><th>Place</th><th>Items</th></tr></thead>
               <tbody>
                 <tr><td>Profile</td><td>Display name, your icon (emoji or photo)</td></tr>
-                <tr><td>Models</td><td>The AI API key, <a href="#en-openrouter">Use OpenRouter</a> (opens when tapped)</td></tr>
-                <tr><td>Web search</td><td>Tavily API key (for <a href="#en-tool-web_search">web search</a>)</td></tr>
+                <tr><td>Models</td><td>AI provider, API key, and models for each task (see <a href="#en-openrouter">Using OpenRouter</a>)</td></tr>
+                <tr><td>Web search</td><td>Search service and credentials (for <a href="#en-tool-web_search">web search</a>)</td></tr>
                 <tr><td>AI usage</td><td><a href="#en-usage">Monthly cost and breakdown</a></td></tr>
                 <tr><td>This device</td><td>Display language, text size, <a href="#en-push">Push reminders</a>, Home Screen steps (phones)</td></tr>
                 <tr><td>Input</td><td>Treat what I write as Markdown</td></tr>

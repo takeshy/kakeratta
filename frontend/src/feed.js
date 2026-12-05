@@ -4,6 +4,7 @@
 // to looks exactly like one that started a conversation - there is no unread
 // count and no "3 AIs are thinking", because most posts are meant to pass
 // without anyone saying anything.
+import { googleSearchAnswer } from "./google-search.js";
 import { gmailImportCard } from "./gmail-import.js";
 import { avatarNode, userProfile } from "./avatar.js";
 import { favoriteButton } from "./favorite-state.js";
@@ -57,6 +58,39 @@ export function createFeed({ getPersona: findPersona, getPersonas, getSettings =
   let replyEditor = null;
   let postEditor = null;
   const expanded = new Set();
+  const googlePanels = new Map();
+  function appendGoogleAnswers(node, entry) {
+    if (!entry.googleSearchQueries?.length) return;
+    const key = JSON.stringify([entry.id, entry.googleSearchQueries]);
+    let panel = googlePanels.get(key);
+    if (!panel) {
+      panel = el("div", { class: "google-search-panel" });
+      const status = el("div", { role: "status" });
+      const load = async () => {
+        if (button.disabled) return;
+        button.disabled = true;
+        button.hidden = true;
+        status.textContent = t("回答を読み込んでいます…");
+        try {
+          let answer = await api.googleSearchHistory(entry.id);
+          if (!answer.text) {
+            status.textContent = t("Gemini が Google 検索を使って回答を作成しています…");
+            answer = await api.googleSearch(entry.id);
+          }
+          panel.replaceChildren(googleSearchAnswer(answer));
+        } catch (error) {
+          status.textContent = error.message;
+          button.hidden = false;
+          button.disabled = false;
+        }
+      };
+      const button = el("button", { type: "button", class: "chip", label: "もう一度読み込む", onclick: load });
+      panel.append(button, status);
+      googlePanels.set(key, panel);
+      if (!offline()) void load();
+    }
+    node.append(panel);
+  }
   const drafts = new Map();
   // The router's call, while its sheet is open. Kept so a decision that
   // arrives or changes after opening - the router was still working, the post
@@ -124,6 +158,9 @@ export function createFeed({ getPersona: findPersona, getPersonas, getSettings =
     openArrivals(next);
     entries = next;
     draw();
+    for (const [key, panel] of googlePanels) {
+      if (!view.contains(panel)) googlePanels.delete(key);
+    }
     // Polls and reconnects also refresh an open decision, including one first
     // opened while the router was still working.
     void refreshRouting();
@@ -424,6 +461,7 @@ export function createFeed({ getPersona: findPersona, getPersonas, getSettings =
     for (const source of entry.sources || []) {
       node.append(el("a", { class: "source", href: source.url, target: "_blank", rel: "noreferrer", text: source.label || source.url }));
     }
+    appendGoogleAnswers(node, entry);
     if (media) node.append(drawRead(media));
     return node;
   }
@@ -678,6 +716,7 @@ export function createFeed({ getPersona: findPersona, getPersonas, getSettings =
         el("a", { class: "source", href: source.url, target: "_blank", rel: "noreferrer", text: source.label || source.url }),
       );
     }
+    appendGoogleAnswers(node, entry);
     // A remark on a post leaves a note behind, and the remark says which; the
     // note opens from here.
     if (!mine && persona && onOpenNote && entry.notes?.length) {

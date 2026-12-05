@@ -7,6 +7,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"log"
@@ -77,10 +78,11 @@ type Server struct {
 	exports      store.ExportTarget
 	exporting    atomic.Bool
 
-	mux       *http.ServeMux
-	alarm     *localAlarm
-	closeOnce sync.Once
-	events    *hub
+	mux                *http.ServeMux
+	alarm              *localAlarm
+	closeOnce          sync.Once
+	stopHistoryCleanup context.CancelFunc
+	events             *hub
 
 	// bus, feed: with an event bus, the hub is fed from it while a page is
 	// listening.
@@ -106,6 +108,7 @@ func New(options Options) *Server {
 	if bus, ok := options.Store.(EventBus); ok {
 		s.bus = bus
 	}
+	s.tools.ObserveModel = s.observeUsage
 	s.tools.ObserveWebSearch = func(ctx context.Context, failed bool) {
 		if err := usage.RecordSearch(s.store, llm.TraceFrom(ctx), failed); err != nil {
 			log.Print("usage search persistence failed")
@@ -123,6 +126,24 @@ func New(options Options) *Server {
 	s.runner.SetAgentName(s.activeMCPName)
 	s.runner.OnEvent(s.publishEvent)
 	s.routes()
+	if local, ok := options.Store.(*store.Store); ok {
+		ctx, cancel := context.WithCancel(context.Background())
+		s.stopHistoryCleanup = cancel
+		go func() {
+			ticker := time.NewTicker(24 * time.Hour)
+			defer ticker.Stop()
+			for {
+				if err := local.PruneGoogleSearchHistory(); err != nil {
+					log.Print("Google Search history cleanup failed: ", err)
+				}
+				select {
+				case <-ctx.Done():
+					return
+				case <-ticker.C:
+				}
+			}
+		}()
+	}
 	if options.Alarm != nil {
 		s.runner.SetAlarm(options.Alarm)
 	} else {
@@ -157,6 +178,9 @@ func (s *Server) Halt() { s.close(true) }
 
 func (s *Server) close(halt bool) {
 	s.closeOnce.Do(func() {
+		if s.stopHistoryCleanup != nil {
+			s.stopHistoryCleanup()
+		}
 		if s.alarm != nil {
 			s.alarm.Stop()
 		}
@@ -210,13 +234,24 @@ func (s *Server) Idle() bool {
 
 func (s *Server) client() (*llm.Client, store.Settings) {
 	settings := s.store.Settings()
-	if settings.OpenRouterMode && strings.TrimSpace(settings.OpenRouterAPIKey) != "" {
+	if settings.OpenRouterMode {
 		settings.RouterModel = settings.OpenRouterRouterModel
 		settings.HighModel = settings.OpenRouterHighModel
 		settings.MiddleModel = settings.OpenRouterMiddleModel
 		settings.LowModel = settings.OpenRouterLowModel
 		settings.VisionModel = settings.OpenRouterVisionModel
 		client := llm.NewOpenRouter(store.OpenRouterBaseURL, settings.OpenRouterAPIKey)
+		client.Observe = s.observeUsage
+		return client, settings
+	}
+	if provider := settings.ChatProvider; provider != "" {
+		profile := settings.ProviderProfiles[provider]
+		settings.MiddleModel = profile.MiddleModel
+		settings.LowModel = cmp.Or(profile.LowModel, profile.MiddleModel)
+		settings.HighModel = cmp.Or(profile.HighModel, profile.MiddleModel)
+		settings.RouterModel = cmp.Or(profile.RouterModel, store.DecisionModel(provider))
+		settings.VisionModel = cmp.Or(profile.VisionModel, profile.MiddleModel)
+		client := llm.NewDirect(provider, store.DirectEndpoint(provider), profile.APIKey)
 		client.Observe = s.observeUsage
 		return client, settings
 	}

@@ -33,7 +33,7 @@ const (
 	NemotronSuperVL  = "nvidia/Nemotron-3.5-Super-VL"
 	NemotronUltra    = "nvidia/Nemotron-3-Ultra-550b-a55b"
 	NebiusVision     = "zai-org/GLM-5.3-Flash"
-	OpenRouterRouter = "nvidia/nemotron-3-super-120b-a12b"
+	OpenRouterRouter = "~typesafe/jev-latest"
 	OpenRouterHigh   = "nvidia/nemotron-3-ultra-550b-a55b"
 	OpenRouterMiddle = "nvidia/nemotron-3-super-120b-a12b"
 	OpenRouterLow    = "nvidia/nemotron-3.5-lightning"
@@ -47,13 +47,56 @@ type Profile struct {
 	Avatar string `json:"avatar,omitempty"`
 }
 
+// InferenceProfile is a direct provider's own key and task-specific model choices.
+// Empty overrides use MiddleModel, except for providers with a native Decisions router.
+// The original provider remains available for embeddings.
+type InferenceProfile struct {
+	NativeWebSearch bool   `json:"nativeWebSearch,omitempty"`
+	APIKey          string `json:"apiKey"`
+	MiddleModel     string `json:"middleModel"`
+	RouterModel     string `json:"routerModel"`
+	HighModel       string `json:"highModel"`
+	LowModel        string `json:"lowModel"`
+	VisionModel     string `json:"visionModel"`
+}
+
+const (
+	OpenAIBaseURL = "https://api.openai.com/v1"
+	GeminiBaseURL = "https://generativelanguage.googleapis.com/v1beta/openai"
+)
+
+// DecisionModel selects the provider's native classifier for subject routing.
+func DecisionModel(provider string) string {
+	switch provider {
+	case "openai":
+		return "gpt-6-luna"
+	case "gemini":
+		return "gemini-decision-1"
+	default:
+		return ""
+	}
+}
+
+// DirectEndpoint only resolves named, fixed inference endpoints.
+func DirectEndpoint(provider string) string {
+	switch provider {
+	case "openai":
+		return OpenAIBaseURL
+	case "gemini":
+		return GeminiBaseURL
+	}
+	return ""
+}
+
 // Settings are profile preferences, model configuration and the user's search key.
 // Map endpoints and MCP servers belong to the operator's tools.Config.
 type Settings struct {
-	Profile  Profile  `json:"profile"`
-	Provider Provider `json:"provider"`
-	BaseURL  string   `json:"baseUrl"`
-	APIKey   string   `json:"apiKey"`
+	Profile          Profile                     `json:"profile"`
+	ChatProvider     string                      `json:"chatProvider,omitempty"`
+	ProviderProfiles map[string]InferenceProfile `json:"providerProfiles,omitempty"`
+	Provider         Provider                    `json:"provider"`
+	BaseURL          string                      `json:"baseUrl"`
+	APIKey           string                      `json:"apiKey"`
 
 	// Three sizes. Every persona answers on the middle one (Super). The low one
 	// (Lightning) only judges whether a reply to an answer asks for a better or
@@ -242,7 +285,7 @@ func (s Settings) Location() *time.Location {
 func EndpointFor(provider Provider) string {
 	switch provider {
 	case ProviderOpenAI:
-		return "https://api.openai.com/v1"
+		return OpenAIBaseURL
 	default:
 		return NebiusBaseURL
 	}
@@ -261,7 +304,7 @@ func (s *Store) ConfiguredSettings() Settings {
 func normaliseConfiguredSettings(settings Settings) Settings {
 	if settings.JevEnabled {
 		settings.OpenRouterMode = true
-		settings.OpenRouterRouterModel = "~typesafe/jev-latest"
+		settings.OpenRouterRouterModel = OpenRouterRouter
 		settings.JevEnabled = false
 	}
 	if strings.TrimSpace(settings.RouterModel) == "" {

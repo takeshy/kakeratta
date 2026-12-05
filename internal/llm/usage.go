@@ -105,6 +105,10 @@ func NewCallRecord(ctx context.Context, endpoint, model, purpose string, attempt
 		switch parsed.Hostname() {
 		case "api.tokenfactory.nebius.com":
 			provider = "nebius"
+		case "api.openai.com":
+			provider = "openai"
+		case "generativelanguage.googleapis.com":
+			provider = "gemini"
 		case "openrouter.ai":
 			provider = "openrouter"
 		}

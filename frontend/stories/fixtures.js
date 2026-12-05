@@ -303,7 +303,7 @@ export const settings = {
   jevEnabled: false,
   openRouterApiKey: "",
   openRouterMode: false,
-  openRouterRouterModel: "nvidia/nemotron-3-super-120b-a12b",
+  openRouterRouterModel: "~typesafe/jev-latest",
   openRouterHighModel: "nvidia/nemotron-3-ultra-550b-a55b",
   openRouterMiddleModel: "nvidia/nemotron-3-super-120b-a12b",
   openRouterLowModel: "nvidia/nemotron-3.5-lightning",

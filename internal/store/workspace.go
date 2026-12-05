@@ -21,6 +21,7 @@ type Workspace interface {
 	Root() string
 	Append(timeline.Entry) error
 	UpdateEntry(timeline.Entry) error
+	SaveGoogleSearchText(context.Context, string, string) error
 	UpdatePlace(context.Context, string, timeline.Place, timeline.Place) (timeline.Entry, bool, error)
 	DeleteEntry(context.Context, string) ([]timeline.Entry, error)
 	// CreateEntry and UpdateText optionally persist one initial routing request

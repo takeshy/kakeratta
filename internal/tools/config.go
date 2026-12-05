@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/takeshy/kakeratta/internal/llm"
 	"github.com/takeshy/kakeratta/internal/mcp"
 )
 
@@ -15,6 +16,7 @@ import (
 // the MCP servers are what the operator chose to expose to every persona in
 // the deployment. The one key a user holds, for web search, is not here.
 type Config struct {
+	ObserveModel     func(llm.CallRecord)
 	ObserveWebSearch func(context.Context, bool)
 	Places           PlaceEndpoints
 	Weather          WeatherAPIConfig

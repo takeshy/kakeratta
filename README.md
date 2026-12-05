@@ -92,8 +92,7 @@ See the [setup guide](docs/guides/google.md) for screenshots, the data flow and 
 
 ## Run locally
 
-Requires Go 1.26+, Node.js and [Task](https://taskfile.dev), plus a Nebius Token
-Factory API key. With [mise](https://mise.jdx.dev), `mise install` installs the
+Requires Go 1.26+, Node.js and [Task](https://taskfile.dev), plus an inference API key for Nebius Token Factory, OpenRouter, OpenAI or Gemini. With [mise](https://mise.jdx.dev), `mise install` installs the
 tools declared in [mise.toml](mise.toml).
 
 ```sh
@@ -215,7 +214,9 @@ worrying too much about search costs.
 Together, these made Tavily a practical choice for giving AI personas access to
 up-to-date information while keeping usage under control.
 
-OpenRouter is an optional alternative. Models are chosen by task to benefit
+Settings also supports OpenRouter, OpenAI and Gemini. OpenAI and Gemini can use their built-in Web search in place of Tavily. The default
+Router is Jev on OpenRouter and native Decisions on OpenAI and Gemini. You can choose a different Router model
+for each provider. Models are chosen by task to benefit
 from smaller models' lower cost and faster responses, using stronger models
 where deeper reasoning is needed. Each persona has its own memory and
 permitted tools. Export your timeline, images, settings, personas and memory

@@ -269,8 +269,9 @@ func (g *Gateway) checkAlexaJudge(ctx context.Context, s *Server, uid string, ch
 		return errors.New("review access unavailable")
 	}
 	settings := s.store.ConfiguredSettings()
-	if settings.APIKey != g.options.JudgeAPIKey || settings.OpenRouterMode || settings.Provider != store.ProviderNebius || settings.Endpoint() != store.NebiusBaseURL {
+	if settings.APIKey != g.options.JudgeAPIKey || settings.ChatProvider != "" || settings.OpenRouterMode || settings.Provider != store.ProviderNebius || settings.Endpoint() != store.NebiusBaseURL {
 		settings.Provider, settings.BaseURL, settings.APIKey = store.ProviderNebius, store.NebiusBaseURL, g.options.JudgeAPIKey
+		settings.ChatProvider = ""
 		settings.OpenRouterMode = false
 		if err := s.store.SaveSettings(settings); err != nil {
 			return err

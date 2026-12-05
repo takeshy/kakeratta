@@ -102,3 +102,40 @@ func TestAToolExchangeIsSentBackInTheRightShape(t *testing.T) {
 		t.Fatalf("a plain message carried tool_call_id: %v", first)
 	}
 }
+
+func TestGeminiToolContinuation(t *testing.T) {
+	var round int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		round++
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatal(err)
+		}
+		if body["chat_template_kwargs"] != nil || body["provider"] != nil || body["reasoning"] != nil {
+			t.Error("foreign provider options")
+		}
+		if round == 2 {
+			messages := body["messages"].([]any)
+			assistant := messages[1].(map[string]any)
+			call := assistant["tool_calls"].([]any)[0].(map[string]any)
+			if extra, _ := json.Marshal(call["extra_content"]); string(extra) != `{"google":{"thought_signature":"opaque"}}` {
+				t.Errorf("signature lost: %s", extra)
+			}
+			io.WriteString(w, `{"choices":[{"message":{"content":"done"}}]}`)
+			return
+		}
+		io.WriteString(w, `{"choices":[{"message":{"tool_calls":[{"id":"1","extra_content":{"google":{"thought_signature":"opaque"}},"function":{"name":"read","arguments":"{}"}}]}}]}`)
+	}))
+	defer srv.Close()
+	c := NewDirect("gemini", srv.URL, "test")
+	thinking := true
+	req := Request{Model: "test", MaxTokens: 1024, Thinking: &thinking, Messages: []Message{{Role: "user", Content: "Read"}}, Tools: []Tool{{Name: "read"}}, ToolChoice: "required"}
+	reply, err := c.Complete(context.Background(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Messages = append(req.Messages, reply.AssistantMessage(), Message{Role: "tool", CallID: "1", Content: "result"})
+	if text, err := c.Chat(context.Background(), req); err != nil || text != "done" {
+		t.Fatalf("continuation: %q %v", text, err)
+	}
+}

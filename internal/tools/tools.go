@@ -20,7 +20,9 @@ import (
 
 	"github.com/takeshy/kakeratta/internal/llm"
 	"github.com/takeshy/kakeratta/internal/search"
+	"github.com/takeshy/kakeratta/internal/store"
 	"github.com/takeshy/kakeratta/internal/timeline"
+	"github.com/takeshy/kakeratta/internal/websearch"
 )
 
 // Result is what a tool hands back: text for the prompt, and the links behind
@@ -95,7 +97,8 @@ type Registry struct {
 	zone string
 	// tavilyKey is the user's own; web_search is the one tool whose credential
 	// belongs to the workspace rather than the deployment.
-	tavilyKey string
+	nativeSearch *websearch.Native
+	tavilyKey    string
 }
 
 // New lists the built-in tools and whatever the configured MCP servers offer.
@@ -152,6 +155,12 @@ func (r *Registry) WithZone(zone string) *Registry {
 func (r *Registry) WithTavilyKey(key string) *Registry {
 	r.tavilyKey = key
 	return r
+}
+
+// WithWorkspaceSearch chooses the search backend independently for each provider.
+func (r *Registry) WithWorkspaceSearch(settings store.Settings) *Registry {
+	r.nativeSearch = websearch.NativeFor(settings, r.config.ObserveModel)
+	return r.WithTavilyKey(settings.Search.APIKey)
 }
 
 // Names lists every tool a skill may declare, for the settings screen.
@@ -223,6 +232,9 @@ func (s *Set) ReadAvailable(name string, at *timeline.Place) bool {
 	r := s.registry
 	switch name {
 	case "web_search":
+		if r.nativeSearch != nil {
+			return r.nativeSearch.Enabled()
+		}
 		return strings.TrimSpace(r.tavilyKey) != ""
 	case "timeline_search":
 		return r.search != nil

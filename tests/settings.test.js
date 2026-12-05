@@ -112,16 +112,16 @@ const heading = (view, label) => walk(view.element).some(node => ["h3", "summary
 // the integrations, which ask their connections, wait in shut groups - so a
 // panel that opens does not ask Hermes or Bluesky anything, and there is no
 // "advanced" section to look behind.
-test("only OpenRouter, voice and integrations wait in shut groups, in order", async t => {
+test("only voice and integrations wait in shut groups, in order", async t => {
   const view = panel(t);
   await view.load();
-  const order = ["プロフィール", "モデル", "OpenRouterを使う", "Web検索", "この端末", "入力", "毎日の振り返り", "バックアップ", "音声", "外部連携"];
+  const order = ["プロフィール", "モデル", "Web検索", "この端末", "入力", "毎日の振り返り", "バックアップ", "音声", "外部連携"];
   const nodes = walk(view.element);
   const at = label => nodes.findIndex(node => ["h3", "summary"].includes(node.tag) && node.textContent === translate(label));
   for (const label of order) assert.ok(at(label) >= 0, `${label} should be in plain sight`);
   for (let i = 1; i < order.length; i++) assert.ok(at(order[i - 1]) < at(order[i]), `${order[i - 1]} should come before ${order[i]}`);
   const groups = nodes.filter(node => node.tag === "details" && node["data-category"]).map(node => node["data-category"]);
-  assert.deepEqual(groups, ["OpenRouterを使う", "音声", "外部連携"]);
+  assert.deepEqual(groups, ["音声", "外部連携"]);
   assert.ok(nodes.some(node => node.tag === "button" && node.textContent === translate("zipに書き出す")), "the backup button is in plain sight");
   for (const label of ["音声入力", "読み上げ", "Bluesky連携"]) {
     assert.equal(heading(view, label), false, `${label} should wait in its group`);
@@ -214,13 +214,7 @@ test("OpenRouter can be toggled off and on with saved settings without reconnect
   await view.load();
   openGroups(view);
 
-  const toggle = label => walk(view.element).find(node => node.tag === "label" && node.children.some(child => child.textContent === translate(label))).querySelector("input");
-  const openRouter = toggle("OpenRouterを使う");
-  assert.equal(openRouter.disabled, false);
-
-  openRouter.checked = false;
-  openRouter.listeners.change();
-  await new Promise(resolve => setImmediate(resolve));
+  await chooseProvider(view, "");
   assert.equal(saved.openRouterMode, false);
   assert.equal(saved.openRouterApiKey, "********");
   assert.equal(saved.openRouterRouterModel, "~typesafe/jev-latest");
@@ -230,28 +224,26 @@ test("OpenRouter can be toggled off and on with saved settings without reconnect
   const reopened = createSettings({ speaker: { setRate() {}, setVoice() {}, voices: () => [] }, onSettings() {} });
   await reopened.load();
   openGroups(reopened);
-  const restored = walk(reopened.element).find(node => node.tag === "label" && node.children.some(child => child.textContent === translate("OpenRouterを使う"))).querySelector("input");
-  assert.equal(restored.disabled, false);
-  restored.checked = true;
-  restored.listeners.change();
-  await new Promise(resolve => setImmediate(resolve));
+  await chooseProvider(reopened, "openrouter");
   assert.equal(saved.openRouterMode, true);
   assert.equal(saved.openRouterRouterModel, "~typesafe/jev-latest");
 });
 
-test("initial setup link opens and focuses the OpenRouter settings", async t => {
-  const view = panel(t);
-  t.mock.method(api, "settings", async () => ({ apiKey: "", speech: {}, search: {} }));
-  await view.load();
-  const link = walk(view.element).find(node => node.href === "#openrouter-settings");
-  assert.ok(link);
-  link.listeners.click({ preventDefault() {} });
-  const section = walk(view.element).find(node => node.id === "openrouter-settings");
-  assert.ok(section.scrolled);
-  assert.ok(section.querySelector("input").focused);
-  assert.ok(heading(view, "バックアップ"));
-});
+const providerSelect = view => walk(view.element).find(node => node.tag === "label" &&
+  node.children.some(child => child.textContent === translate("AIプロバイダー"))).querySelector("select");
 
+async function chooseProvider(view, id) {
+  const select = providerSelect(view);
+  select.value = id;
+  select.listeners.change();
+  await new Promise(setImmediate);
+}
+
+test("new workspaces show all inference providers in the same selector", async t => {
+  const view = panel(t);
+  await view.load();
+  assert.deepEqual(providerSelect(view).children.map(node => node.value), ["", "openrouter", "openai", "gemini"]);
+});
 
 test("external agent refresh keeps its settings switch mounted", async t => {
   globalThis.Node = Element;
@@ -316,20 +308,113 @@ test("OpenRouter image analysis model loads, saves, and survives provider toggle
   assert.ok(walk(visionPicker()).some(node => node.textContent === "z-ai/glm-5.3-flash"));
   const check = walk(view.element).find(node => node.tag === "button" && node.textContent === translate("OpenRouterの接続確認"));
   await check.listeners.click();
+  assert.ok(!walk(visionPicker()).some(n => n.textContent === "provider/vision-b"));
+  walk(visionPicker()).find(n => n.textContent === translate("すべてのモデルを表示")).listeners.click();
   const selected = walk(visionPicker()).find(node => node.tag === "button" && node.textContent === "provider/vision-b");
   assert.ok(selected, "connection check must populate the image model picker");
   selected.listeners.click();
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(saved.openRouterVisionModel, "provider/vision-b");
   assert.equal(saved.visionModel, "main-vision");
-  const toggle = walk(view.element).find(node => node.tag === "label" && node.children.some(child => child.textContent === translate("OpenRouterを使う"))).querySelector("input");
-  for (const enabled of [false, true]) {
-    toggle.checked = enabled;
-    await toggle.listeners.change();
+  for (const id of ["", "openrouter"]) {
+    await chooseProvider(view,id);
     assert.equal(saved.openRouterVisionModel, "provider/vision-b");
   }
   view = createSettings({ speaker: { setRate() {}, setVoice() {}, voices: () => [] }, onSettings() {} });
   await view.load();
   openGroups(view);
   assert.ok(walk(visionPicker()).some(node => node.textContent === "provider/vision-b"));
+});
+
+test("direct providers load their own catalog, select a default and retain their settings", async t => {
+  const view = panel(t);
+  document.querySelector = () => null;
+  let saved = { provider: "nebius", apiKey: "********", lowModel: "low", baseUrl: "main", speech: {}, search: {} };
+  t.mock.method(api, "settings", async () => saved);
+  t.mock.method(api, "saveSettings", async next => { saved = next; return saved; });
+  const catalog = {
+    openai: ["gpt-6.2-sol", "gpt-6-sol", "text-embedding-3-large", "gpt-6.2-sol-healthcare"],
+    gemini: ["gemini-4-neon", "gemini-3.1-flash-image", "gemini-4-live", "gemini-4-argon"],
+  };
+  t.mock.method(api, "models", async id => ({ models: catalog[id] }));
+  t.mock.method(api, "checkModel", async id => { assert.equal(id, saved.chatProvider); });
+  await view.load();
+  const field = label => walk(view.element).find(node => node.className === "field" && node.children.some(child => child.textContent === translate(label)));
+  for (const id of ["openai", "gemini"]) {
+    await chooseProvider(view, id);
+    assert.equal(aiConfigured(saved), false, "the Nebius key cannot configure a direct provider");
+    const key = field("APIキー").querySelector("input");
+    assert.equal(key.value, "");
+    key.value = id + "-key";
+    const button = label => walk(view.element).find(node => node.tag === "button" && node.textContent === translate(label));
+    await button("モデル一覧を取得").listeners.click();
+    const [general, other] = catalog[id];
+    for (const hidden of catalog[id].slice(1)) {
+      assert.ok(!walk(field("標準モデル")).some(n => n.textContent === hidden));
+    }
+    const pick = async (label, value) => {
+      walk(field(label)).find(node => node.tag === "button" && node.textContent === value).listeners.click();
+      await new Promise(setImmediate);
+    };
+    const decision = id === "openai" ? "Decisions API (gpt-6-luna)" : "Decisions API (gemini-decision-1)";
+    const current = () => walk(field("Routerモデル")).find(node => node.className === "model-picker-current").textContent;
+    assert.equal(current(), decision);
+    await pick("Routerモデル", general);
+    assert.equal(saved.providerProfiles[id].routerModel, general);
+    await pick("Routerモデル", decision);
+    assert.equal(saved.providerProfiles[id].routerModel, "");
+    await pick("標準モデル", general);
+    const search = field("画像解析モデル").querySelector("input");
+    search.value = other;
+    search.listeners.input();
+    await pick("画像解析モデル", other);
+    assert.equal(aiConfigured(saved), true);
+    await button("標準モデルの接続確認").listeners.click();
+    assert.equal(saved.providerProfiles[id].visionModel, other);
+  }
+  await chooseProvider(view, "");
+  assert.equal(saved.apiKey, "********");
+  await chooseProvider(view, "openai");
+  assert.equal(field("APIキー").querySelector("input").value, "openai-key");
+  assert.ok(walk(field("標準モデル")).some(node => node.textContent === catalog.openai[0]));
+  assert.ok(!walk(field("標準モデル")).some(node => node.textContent === catalog.gemini[0]));
+});
+
+test("native web search selection is saved separately for OpenAI and Gemini", async t => {
+  const view = panel(t);
+  let saved = { search: { apiKey: "********" }, speech: {}, providerProfiles: { openai: { apiKey: "********" } } };
+  t.mock.method(api, "settings", async () => saved);
+  t.mock.method(api, "saveSettings", async next => saved = next);
+  await view.load();
+  const picker = () => walk(view.element).find(n => n.tag === "label" && n.children.some(c => c.textContent === translate("検索サービス")))?.querySelector("select");
+  const hasTavilyKey = () => walk(view.element).some(n => n.textContent === translate("Tavily APIキー"));
+  await chooseProvider(view, "openai");
+  assert.ok(hasTavilyKey());
+  picker().value = "native";
+  picker().listeners.change();
+  await new Promise(setImmediate);
+  assert.equal(saved.providerProfiles.openai.nativeWebSearch, true);
+  assert.equal(hasTavilyKey(), false);
+  const searchCheck = () => walk(view.element).find(n => n.tag === "button" && n.textContent === translate("Web検索の接続確認"));
+  assert.equal(searchCheck().disabled, true);
+  assert.ok(walk(view.element).some(n => n.textContent === translate("「モデル」で「モデル一覧を取得」を押し、内蔵検索に対応する「標準モデル」を選んでください。")));
+  document.querySelector = () => null;
+  t.mock.method(api, "models", async () => ({ models: ["gpt-6-luna"] }));
+  const loadModels = walk(view.element).find(n => n.tag === "button" && n.textContent === translate("モデル一覧を取得"));
+  await loadModels.listeners.click();
+  const model = walk(view.element).find(n => n.tag === "button" && n.textContent === "gpt-6-luna");
+  model.listeners.click();
+  await new Promise(setImmediate);
+  assert.ok(!searchCheck().disabled);
+  const check = t.mock.method(api, "checkSearch", async () => ({ ok: true }));
+  await searchCheck().listeners.click();
+  assert.equal(check.mock.callCount(), 1);
+  await chooseProvider(view, "gemini");
+  assert.ok(hasTavilyKey());
+  assert.ok(picker().children.some(n => n.textContent === "Google Search"));
+  await chooseProvider(view, "openrouter");
+  assert.equal(picker(), undefined);
+  await chooseProvider(view, "openai");
+  assert.equal(hasTavilyKey(), false);
+  assert.equal(saved.search.apiKey, "********");
 });

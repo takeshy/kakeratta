@@ -12,24 +12,34 @@ import { createMCPConnection } from "./mcp-connection.js";
 import { createAlexaConnection } from "./alexa.js";
 import { api } from "./api.js";
 import { speechLanguageOptions } from "./speech_languages.js";
+import { suggestedModels } from "./model-choices.js";
+import { googleSearchAnswer } from "./google-search.js";
 import { createAudioMeter } from "./meter.js";
 import { getLanguage, setLanguage, t } from "./i18n.js";
 import { TEXT_SIZES, getTextSize, setTextSize } from "./text-size.js";
 
+const directProviders = [
+  ["openai", "OpenAI"], ["gemini", "Gemini"],
+];
+
 export function aiConfigured(settings) {
   if (!settings) return false;
   if (settings.openRouterMode) return Boolean(settings.openRouterApiKey?.trim());
+  if (settings.chatProvider) {
+    const profile = settings.providerProfiles?.[settings.chatProvider];
+    return Boolean(profile?.apiKey?.trim() && profile?.middleModel?.trim());
+  }
   return Boolean(settings.baseUrl?.trim() && settings.lowModel?.trim() && settings.apiKey?.trim());
 }
 
 export function createSettings({ speaker, onSettings, onMCPChange, closeAccount = null, installPrompt }) {
   const view = el("div", { class: "panel-body settings-panel" });
   let settings = null;
-  let revealOpenRouter = () => {};
   let setupHint = null;
+  let searchControls;
   let bluesky = null;
   let openRouterModels = [];
-  let openRouterVerified = false;
+  const directCatalogs = new Map();
   let stopMicCheck = () => {};
   let exportRow = null;
   let exporting = false;
@@ -42,11 +52,22 @@ export function createSettings({ speaker, onSettings, onMCPChange, closeAccount 
     draw();
   }
 
-  async function patch(change) {
-    const next = { ...settings, ...change };
+  let saving = Promise.resolve();
+  function patch(change) {
+    // Blurring a key field can save it just as a provider or model is selected.
+    saving = saving.then(() => saveSettings(change));
+    return saving;
+  }
+
+  async function saveSettings(change) {
+    const next = { ...settings, ...(typeof change === "function" ? change() : change) };
+    const before = settings.providerProfiles?.[settings.chatProvider];
     try {
       settings = await api.saveSettings(next);
       if (setupHint) setupHint.hidden = aiConfigured(settings);
+      const after = settings.providerProfiles?.[settings.chatProvider];
+      if (after?.nativeWebSearch && (Boolean(before?.apiKey) !== Boolean(after.apiKey) ||
+          Boolean(before?.middleModel) !== Boolean(after.middleModel))) drawTools();
       preserveScroll(view, () => onSettings?.(settings));
       return true;
     } catch (error) {
@@ -71,35 +92,52 @@ export function createSettings({ speaker, onSettings, onMCPChange, closeAccount 
       el("span", { text: t(label) }), node, hint ? el("span", { class: "hint", text: t(hint) }) : null);
   }
 
-  function modelPicker(label, value, models, onChange) {
+  function modelPicker(label, value, models, onChange, emptyLabel = "") {
+    const provider = settings.openRouterMode ? "openrouter" : settings.chatProvider;
+    const shortlist = ids => {
+      const choices = suggestedModels(provider, ids, label === "画像解析モデル");
+      if (provider === "openrouter" && label === "Routerモデル") choices.unshift("~typesafe/jev-latest");
+      return choices;
+    };
     let selected = value || "";
     let choices = models;
-    const current = el("span", { class: "model-picker-current", text: selected });
-    const search = el("input", { type: "search", i18nPlaceholder: "モデルを検索" });
+    let suggested = shortlist(models);
+    let showAll = false;
+    const current = el("span", { class: "model-picker-current", text: selected || t(emptyLabel) });
+    const search = el("input", { type: "search", i18nPlaceholder: "全モデルから検索" });
     const list = el("div", { class: "model-picker-list", role: "listbox" });
+    const toggle = el("button", { type: "button", class: "chip", onclick: () => {
+      showAll = !showAll;
+      render();
+    } });
     const details = el("details", { class: "model-picker" },
-      el("summary", {}, current), search, list);
+      el("summary", {}, current), search, list, toggle);
     const render = () => {
       const query = search.value.trim().toLowerCase();
-      const matching = [...new Set([selected, ...choices].filter(Boolean))]
-        .filter((id) => !query || id.toLowerCase().includes(query))
-        .slice(0, 100);
+      const visible = showAll || query ? choices : suggested;
+      const matching = [...new Set([selected, ...visible].filter(Boolean))]
+        .filter((id) => !query || id.toLowerCase().includes(query));
+      toggle.hidden = Boolean(query) || !choices.some(id => id !== selected && !suggested.includes(id));
+      toggle.textContent = t(showAll ? "候補を絞る" : "すべてのモデルを表示");
+      toggle.setAttribute("aria-expanded", String(showAll));
+      if (emptyLabel && !query && selected) matching.unshift("");
       list.replaceChildren(...matching.map((id) => el("button", {
         type: "button",
         class: id === selected ? "selected" : "",
         role: "option",
         "aria-selected": id === selected ? "true" : "false",
-        text: id,
+        text: id || t(emptyLabel),
         onclick: () => {
           selected = id;
-          current.textContent = id;
+          current.textContent = id || t(emptyLabel);
           details.open = false;
           search.value = "";
+          showAll = false;
           render();
           void onChange(id);
         },
       })));
-      if (!matching.length) list.append(el("p", { class: "hint", label: "一致するモデルがありません" }));
+      if (!matching.length && (query || !choices.length || showAll)) list.append(el("p", { class: "hint", label: "一致するモデルがありません" }));
     };
     search.addEventListener("input", render);
     details.addEventListener("toggle", () => {
@@ -112,14 +150,13 @@ export function createSettings({ speaker, onSettings, onMCPChange, closeAccount 
     const field = el("div", { class: "field" }, el("span", { text: t(label) }), details);
     field.setModels = (next) => {
       choices = next;
+      suggested = shortlist(next);
       render();
     };
     return field;
   }
 
-  // Models are not chosen here; the tiers keep their defaults (see the manual).
-  // Listing the endpoint's models is still the check that the key works.
-  function connectionCheck(saveKey, { fetchModels = () => api.models(), label = "接続確認", onModels } = {}) {
+  function connectionCheck(saveKey, { fetchModels = () => api.models(), label = "接続確認", success = "接続できました", onModels } = {}) {
     const check = el("button", {
       class: "chip",
       label,
@@ -130,7 +167,7 @@ export function createSettings({ speaker, onSettings, onMCPChange, closeAccount 
           if (!(await saveKey())) return;
           const result = await fetchModels();
           onModels?.(result.models ?? []);
-          toast(t("接続できました"));
+          toast(t(success));
         } catch (error) {
           toast(String(error.message || error), "error");
         } finally {
@@ -156,62 +193,83 @@ export function createSettings({ speaker, onSettings, onMCPChange, closeAccount 
       build(content);
     };
     group.addEventListener("toggle", open);
-    group.reveal = () => {
-      group.open = true;
-      open();
-    };
     view.append(group);
     return group;
   }
 
-  function drawAI() {
+  function drawLegacyProvider(into) {
     const apiKey = field("APIキー", settings.apiKey, (value) => patch({ apiKey: value }), {
       type: "password",
       hint: "サーバー側にだけ保存され、指定した接続先以外へは送りません",
     });
-    view.append(el("h3", { label: "モデル" }));
-    view.append(
+    into.append(
       el("p", { label: "Nebius Token FactoryのNVIDIA Nemotronモデルを使います。Token FactoryのAPIキーを入力してください。" }),
       el("a", { href: "https://tokenfactory.nebius.com", target: "_blank", rel: "noopener noreferrer", text: t("APIキーを取得") }),
       el("p", { class: "hint", label: "最近の本番利用例：1日0.03〜0.46米ドル、平均を30日換算すると約5米ドル（2026年10月7〜10日・日本時間のログからの概算）。費用は投稿数、担当数、モデルや定期チェックインの利用で変わります。Web検索・外部エージェントの料金は含みません。" }),
     );
-    setupHint = el("p", { class: "hint warn", hidden: aiConfigured(settings) },
-      el("span", { label: "最初にAI接続を設定してください。設定が完了するまでこの画面は閉じられません。" }),
-      " ",
-      el("a", {
-        href: "#openrouter-settings", label: "OpenRouterを使うことも可能です。",
-        onclick: (event) => { event.preventDefault(); revealOpenRouter(); },
-      }),
-    );
-    view.append(setupHint);
-    view.append(
-      apiKey,
-      connectionCheck(() => patch({ apiKey: apiKey.querySelector("input").value.trim() })),
-    );
-    let routerSection = null;
-    const openRouter = category("OpenRouterを使う", (into) => {
-      routerSection = openRouterSection();
-      into.append(routerSection);
+    into.append(apiKey, connectionCheck(() => patch({ apiKey: apiKey.querySelector("input").value.trim() })));
+  }
+
+  function drawDirectProvider(into, provider) {
+    const profile = settings.providerProfiles?.[provider] || {};
+    const save = change => patch(() => ({ providerProfiles: {
+      ...settings.providerProfiles,
+      [provider]: { ...settings.providerProfiles?.[provider], ...change },
+    } }));
+    const key = field("APIキー", profile.apiKey, apiKey => save({ apiKey }), { type: "password" });
+    const decisions = { openai: "gpt-6-luna", gemini: "gemini-decision-1" }[provider];
+    const pickers = [
+      ["標準モデル", "middleModel"], ["Routerモデル", "routerModel"], ["Highモデル", "highModel"],
+      ["Lowモデル", "lowModel"], ["画像解析モデル", "visionModel"],
+    ].map(([label, slot]) => modelPicker(label, profile[slot], directCatalogs.get(provider) || [],
+      value => save({ [slot]: value }), slot === "routerModel" && decisions ? `Decisions API (${decisions})` :
+        slot === "middleModel" ? "モデルを選択" : "標準モデルを使う"));
+    const saveKey = () => save({ apiKey: key.querySelector("input").value.trim() });
+    const load = connectionCheck(saveKey, {
+      label: "モデル一覧を取得", success: "モデル一覧を取得しました",
+      fetchModels: () => api.models(provider),
+      onModels: models => {
+        directCatalogs.set(provider, models);
+        for (const picker of pickers) picker.setModels(models);
+        if (!models.length) throw new Error(t("一致するモデルがありません"));
+      },
     });
-    revealOpenRouter = () => {
-      openRouter.reveal();
-      routerSection.scrollIntoView({ block: "start", behavior: "smooth" });
-      routerSection.querySelector("input").focus({ preventScroll: true });
+    const check = connectionCheck(saveKey, {
+      label: "標準モデルの接続確認", fetchModels: () => api.checkModel(provider),
+    });
+    into.append(key, load, el("p", { class: "hint", label: "標準モデルにはツール呼び出し対応のモデルを選んでください。画像解析には画像入力が必要です。" }),
+      pickers[0], check, ...pickers.slice(1));
+  }
+
+  function drawAI() {
+    view.append(el("h3", { label: "モデル" }));
+    const editor = el("div", { class: "settings-block provider-settings" });
+    const activeProvider = () => settings.openRouterMode ? "openrouter" : settings.chatProvider || "";
+    const renderProvider = () => {
+      editor.replaceChildren();
+      if (settings.openRouterMode) editor.append(openRouterSection());
+      else if (settings.chatProvider) drawDirectProvider(editor, settings.chatProvider);
+      else drawLegacyProvider(editor);
     };
+    const defaultLabel = settings.provider && settings.provider !== "nebius" ? settings.baseUrl : "Nebius Token Factory";
+    const options = [["", defaultLabel], ["openrouter", "OpenRouter"], ...directProviders];
+    const provider = select("AIプロバイダー", activeProvider(), options, async id => {
+      await patch({ chatProvider: id === "openrouter" ? "" : id, openRouterMode: id === "openrouter" });
+      provider.querySelector("select").value = activeProvider();
+      renderProvider();
+      drawTools();
+    });
+    renderProvider();
+    setupHint = el("p", { class: "hint warn", hidden: aiConfigured(settings),
+      label: "最初にAI接続を設定してください。設定が完了するまでこの画面は閉じられません。" });
+    view.append(provider, setupHint, editor);
   }
 
   function openRouterSection() {
     const jevKey = field("OpenRouter APIキー", settings.openRouterApiKey,
-      (value) => patch({ openRouterApiKey: value }), {
-        type: "password",
-        hint: "OpenRouterに使います。サーバー側だけに保存します",
-      });
-    const openRouterMode = el("input", { type: "checkbox", checked: !!settings.openRouterMode });
-    // Saved credentials allow switching providers again after reopening.
-    // A newly entered key still requires the connection check.
-    openRouterMode.disabled = !openRouterVerified && !openRouterMode.checked && settings.openRouterApiKey !== "********";
-    const routerModels = (models) => [...models, "~typesafe/jev-latest"];
-    const routerPicker = modelPicker("Routerモデル", settings.openRouterRouterModel, routerModels(openRouterModels), (value) => patch({ openRouterRouterModel: value }));
+      value => patch({ openRouterApiKey: value }), { type: "password" });
+    const routerModels = models => ["~typesafe/jev-latest", ...models];
+    const routerPicker = modelPicker("Routerモデル", settings.openRouterRouterModel || "~typesafe/jev-latest", routerModels(openRouterModels), (value) => patch({ openRouterRouterModel: value }));
     const pickers = [
       routerPicker,
       modelPicker("Highモデル", settings.openRouterHighModel, openRouterModels, (value) => patch({ openRouterHighModel: value })),
@@ -235,27 +293,16 @@ export function createSettings({ speaker, onSettings, onMCPChange, closeAccount 
     const pickerGroup = el("div", { class: "openrouter-models" }, ...pickers,
       el("p", { class: "hint", label: "Lowはthinking無効、最大1,024トークン、temperature 0.1で呼び出します" }),
       el("p", { class: "hint", label: "画像解析モデルには画像入力に対応したモデルを選んでください。" }));
-    pickerGroup.hidden = !openRouterMode.checked;
-    openRouterMode.addEventListener("change", async () => {
-      openRouterMode.disabled = true;
-      if (!await patch({ openRouterMode: openRouterMode.checked })) openRouterMode.checked = !openRouterMode.checked;
-      preserveScroll(view, () => { pickerGroup.hidden = !openRouterMode.checked; });
-      openRouterMode.disabled = false;
-    });
     const openRouterCheck = connectionCheck(
       () => patch({ openRouterApiKey: jevKey.querySelector("input").value.trim() }),
       { fetchModels: () => api.openRouterModels(), label: "OpenRouterの接続確認", onModels: (models) => {
         refreshPickers(models);
-        openRouterVerified = true;
-        openRouterMode.disabled = false;
       } },
     );
     return el("div", { class: "settings-block", id: "openrouter-settings" },
       jevKey,
       openRouterCheck,
       modelSelectionHint,
-      el("label", { class: "field check-field" }, switchControl(openRouterMode), el("span", { label: "OpenRouterを使う" })),
-      el("p", { class: "hint", label: "Router・High・Middle・Low・画像解析にOpenRouterを使います。JevはRouterモデルで選択できます。判定理由は表示されません。モデルを変更するにはOpenRouterの接続確認を実行する必要があります。" }),
       pickerGroup,
     );
   }
@@ -264,12 +311,24 @@ export function createSettings({ speaker, onSettings, onMCPChange, closeAccount 
   // persona can reach - map endpoints, MCP servers - is the operator's
   // configuration, the same for everyone, and not shown here.
   function drawTools() {
+    searchControls.replaceChildren();
+    const provider = !settings.openRouterMode && settings.chatProvider;
+    const profile = settings.providerProfiles?.[provider] || {};
+    const native = Boolean(provider && profile.nativeWebSearch);
+    if (provider === "openai" || provider === "gemini") {
+      const name = provider === "openai" ? "OpenAI Web Search" : "Google Search";
+      searchControls.append(select("検索サービス", native ? "native" : "tavily", [["tavily", "Tavily"], ["native", name]], async value => {
+        await patch(() => ({ providerProfiles: { ...settings.providerProfiles, [provider]: { ...settings.providerProfiles?.[provider], nativeWebSearch: value === "native" } } }));
+        drawTools();
+      }));
+    }
     const search = settings.search ?? {};
     const apiKey = field("Tavily APIキー", search.apiKey,
       (value) => patch({ search: { apiKey: value } }), {
         type: "password",
         hint: "Web検索に使います。AIモデルのAPIキーとは別です。Web検索を使用しない場合は空欄にしてください",
       });
+    const result = el("div");
     const check = el("button", {
       class: "chip",
       label: "Web検索の接続確認",
@@ -277,9 +336,10 @@ export function createSettings({ speaker, onSettings, onMCPChange, closeAccount 
         check.disabled = true;
         check.textContent = t("接続中…");
         try {
-          const saved = await patch({ search: { apiKey: apiKey.querySelector("input").value.trim() } });
-          if (!saved) return;
-          await api.checkSearch();
+          if (native) await saving;
+          if (!native && !await patch({ search: { apiKey: apiKey.querySelector("input").value.trim() } })) return;
+          const answer = await api.checkSearch();
+          if (native && provider === "gemini" && answer?.text) result.replaceChildren(googleSearchAnswer(answer));
           toast(t("Web検索に接続できました"));
         } catch (error) {
           toast(String(error.message || error), "error");
@@ -289,13 +349,21 @@ export function createSettings({ speaker, onSettings, onMCPChange, closeAccount 
         }
       },
     });
-    view.append(
-      el("h3", { label: "Web検索" }),
+    if (native) {
+      searchControls.append(el("p", { class: "hint", label: "内蔵検索に対応する標準モデルと、このプロバイダーの API キーを使います。接続確認では1回検索します。" }));
+      if (!profile.apiKey?.trim() || !profile.middleModel?.trim()) {
+        check.disabled = true;
+        searchControls.append(el("p", { class: "hint warn", label: !profile.apiKey?.trim()
+          ? "「モデル」でこのプロバイダーの API キーを入力してください。"
+          : "「モデル」で「モデル一覧を取得」を押し、内蔵検索に対応する「標準モデル」を選んでください。" }));
+      }
+      if (provider === "gemini") searchControls.append(el("p", { class: "hint", label: "初回は自動で検索し、出典と検索候補を表示します。次回からは自分の履歴に保存した回答を表示します。" }));
+    } else searchControls.append(
       el("p", { class: "hint", label: "Tavilyは毎月1,000クレジットまで無料で使えます。登録にはクレジットカードが必要です。" }),
       el("a", { href: "https://app.tavily.com", target: "_blank", rel: "noopener noreferrer", text: t("APIキーを取得") }),
       apiKey,
-      el("div", { class: "compose-row" }, check),
     );
+    searchControls.append(el("div", { class: "compose-row" }, check), result);
   }
 
   // Markdown in your own words is opt-in: a persona's reply is rendered
@@ -643,6 +711,8 @@ export function createSettings({ speaker, onSettings, onMCPChange, closeAccount 
     clear(view);
     drawProfile();
     drawAI();
+    searchControls = el("div", { class: "settings-block" });
+    view.append(el("h3", { label: "Web検索" }), searchControls);
     drawTools();
     view.append(createUsage().element);
     drawDevice();

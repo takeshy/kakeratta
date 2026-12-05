@@ -1,24 +1,15 @@
 package persona
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
-	"net/http"
 	"os"
 	"strings"
-	"time"
 
 	"github.com/takeshy/kakeratta/internal/llm"
 	"github.com/takeshy/kakeratta/internal/timeline"
 )
-
-const openRouterDecisionsURL = "https://openrouter.ai/api/alpha/decisions"
-const jevModel = "~typesafe/jev-latest"
-
-var jevHTTPClient = &http.Client{Timeout: 4 * time.Minute}
 
 // Routing is what the app decides, and the only thing it decides about a post.
 //
@@ -28,9 +19,11 @@ var jevHTTPClient = &http.Client{Timeout: 4 * time.Minute}
 // in practice it meant "明日9:10に神谷町に着きたい" reached the wine persona,
 // which then had to be persuaded to stay quiet. A post now goes only where it
 // belongs, and nobody is an ordinary answer.
-const routePrompt = `投稿内容と担当条件を照合して振り分けます。
+const routingConditions = `投稿内容と担当条件を照合して振り分けます。
 本人と担当の発言を含むスレッド全体で今回の発言を解釈し、補足・訂正を反映してください。画像の説明・文字・出典も投稿内容です。
-各条件に当てはまる担当をすべて選びます。質問や依頼の有無、回答済みかは問いません。単語だけで判定せず、条件にない前提を足しません。列挙された対象はいずれか1つに当てはまれば一致です（条件が同時成立を指定する場合を除く）。例示は限定列挙ではなく、担当が調べる情報が投稿に揃っている必要もありません。
+各条件に当てはまる担当をすべて選びます。質問や依頼の有無、回答済みかは問いません。単語だけで判定せず、条件にない前提を足しません。列挙された対象はいずれか1つに当てはまれば一致です（条件が同時成立を指定する場合を除く）。例示は限定列挙ではなく、担当が調べる情報が投稿に揃っている必要もありません。`
+
+const routePrompt = routingConditions + `
 deliver に一致する担当id、excluded_reasons に不一致の担当idと短い理由を入れてツールを呼んでください。担当idは「担当条件」の各行の先頭にあるidで、発言のidではありません。表示名を付けず、全担当idをどちらか一方に含めます。一致なしなら deliver は空です。
 理由は本人が読みます。今回の対象発言と同じ言語で書き、発言に文章がない（画像だけなど）ときは担当条件が書かれている言語で書いてください。`
 
@@ -175,98 +168,6 @@ func Route(ctx context.Context, client *llm.Client, model string, skills []Skill
 			excluded[id] = reason
 		}
 	}
-	return Routing{Deliver: decision.Deliver, Excluded: excluded, Answered: true}
-}
-
-// RouteJev uses OpenRouter's Decisions API, which is deliberately separate
-// from its OpenAI-compatible chat endpoint. Each persona is one independent
-// deliver/exclude choice in a single request.
-func RouteJev(ctx context.Context, endpoint, key string, skills []Skill, thread []Entryish, trigger Entryish) Routing {
-	decision := routeRecord{Severity: "INFO", Message: "routing", Trigger: trigger.ID, Model: jevModel}
-	defer func() { logRouting(decision) }()
-	nobody := func(reason string) Routing {
-		decision.Severity, decision.Error = "WARNING", reason
-		return Routing{Error: reason}
-	}
-	if len(skills) == 0 || strings.TrimSpace(endpoint) == "" || strings.TrimSpace(key) == "" {
-		return nobody("routing is not configured")
-	}
-	questions := map[string]any{}
-	for _, skill := range skills {
-		questions[skill.ID] = map[string]any{
-			"type":         "choice",
-			"instructions": routePrompt + "\nこの担当条件に今回の対象発言が一致するか判定してください。担当条件: " + skill.Domain,
-			"criteria": map[string]any{
-				"deliver": "担当条件に一致する",
-				"exclude": "担当条件に一致しない",
-			},
-		}
-	}
-	body, err := json.Marshal(map[string]any{
-		"model":     jevModel,
-		"state":     threadContext(thread, trigger, nil, nil),
-		"questions": questions,
-	})
-	if err != nil {
-		return nobody("the routing request could not be encoded: " + err.Error())
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(endpoint, "/"), bytes.NewReader(body))
-	if err != nil {
-		return nobody("the routing request could not be made: " + err.Error())
-	}
-	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(key))
-	req.Header.Set("Content-Type", "application/json")
-	ctx = llm.WithTrace(ctx, llm.Trace{Trigger: trigger.ID, Wake: "post"})
-	record := llm.NewCallRecord(ctx, endpoint, jevModel, "routing", 1, 1)
-	defer record.Log()
-	res, err := jevHTTPClient.Do(req)
-	if err != nil {
-		record.Outcome = "transport_error"
-		return nobody("the routing call failed: " + err.Error())
-	}
-	record.Status = res.StatusCode
-	defer res.Body.Close()
-	raw, err := io.ReadAll(io.LimitReader(res.Body, 8<<20))
-	if err != nil {
-		record.Outcome = "read_error"
-		return nobody("the routing response could not be read: " + err.Error())
-	}
-	var reported struct {
-		Usage *llm.Usage `json:"usage"`
-	}
-	if json.Unmarshal(raw, &reported) == nil {
-		record.Usage = reported.Usage
-	}
-	if res.StatusCode >= 300 {
-		record.Outcome = "http_error"
-		return nobody(fmt.Sprintf("the routing call failed: HTTP %d", res.StatusCode))
-	}
-	var parsed struct {
-		Answers map[string]struct {
-			Choice string `json:"choice"`
-		} `json:"answers"`
-	}
-	if err := json.Unmarshal(raw, &parsed); err != nil {
-		record.Outcome = "decode_error"
-		return nobody("the routing response made no sense: " + err.Error())
-	}
-	record.Outcome = "invalid_routing"
-	excluded := map[string]string{}
-	for _, skill := range skills {
-		answer, ok := parsed.Answers[skill.ID]
-		if !ok || (answer.Choice != "deliver" && answer.Choice != "exclude") {
-			return nobody("the routing response omitted a persona")
-		}
-		if answer.Choice == "deliver" {
-			decision.Deliver = append(decision.Deliver, skill.ID)
-		} else {
-			// Decisions API returns only the choice. Keep the excluded ID for
-			// feedback, but do not invent a reason Jev did not provide.
-			excluded[skill.ID] = ""
-		}
-	}
-	decision.ExcludedReasons = excluded
-	record.Outcome = "success"
 	return Routing{Deliver: decision.Deliver, Excluded: excluded, Answered: true}
 }
 

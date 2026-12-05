@@ -467,7 +467,7 @@ Amounts are estimates in USD: OpenRouter uses API-reported costs, while Nebius u
 
 - **Deep answers**: requests like “in detail” research several times on Super VL and answer on Ultra. Personas with Always think deeply research and answer on Super VL even without “in detail”. Either costs several times an ordinary reply.
 - **Several personas**: a post that reaches several personas runs an answer and a record for each. More active personas also lengthen the routing input.
-- **Web search**: results are added to the model input. Tavily's search fee is separate and not in the AI usage amount.
+- **Web search**: Tavily and OpenAI search results are used by the answering persona. The private timeline displays Google Search responses directly. Tavily's search fee is separate and not in the AI usage amount.
 - **Memory and history**: each turn reads the current facts and recent records, so input grows as memory does.
 - **Scheduled work**: daily check-ins, the day's and month's summaries and scheduled wakes run apart from your posts.
 
@@ -486,7 +486,9 @@ Conditions: 25 October 2026, local build (commit f38ff35, file storage), Nebius 
 
 ## Models and deployment
 
-Kakeratta uses NVIDIA Nemotron models through Nebius Token Factory.
+Kakeratta defaults to NVIDIA Nemotron models through Nebius Token Factory.
+
+Under **Settings → Models → AI provider**, select a provider. For OpenAI or Gemini, enter its API key and click **Load models**. Model pickers initially show the saved selection and a shortlist of general-purpose models. Search by ID or choose “Show all models” to find other entries in the provider catalog. Select a **Default model** with tool calling and click **Test default model** to send a short function call. High, Low and image analysis use the default model until you choose an override. The initial Router is Jev on OpenRouter, OpenAI Decisions (gpt-6-luna) on OpenAI, and Gemini Decisions (gemini-decision-1) on Gemini. Choose a regular Router model to override it. Image analysis needs image input. Each provider keeps its own key and selections. Semantic search continues to use the separately configured embedding connection.
 
 - Nemotron 3.5 Lightning — optional dictation polishing
 - Nemotron 3 Super — routing, reads and ordinary answers, the note keeper, daily and monthly check-ins, the daily memory pass, and the day's and month's summaries
@@ -494,11 +496,11 @@ Kakeratta uses NVIDIA Nemotron models through Nebius Token Factory.
 - Nemotron Ultra — answers for deep requests, plus persona drafting
 - Nebius Token Factory — inference backend
 
-Routing uses Nemotron 3 Super by default. Under Settings → Models → Use OpenRouter, enter an API key
+Nebius uses Nemotron 3 Super for routing. To use OpenRouter, select it under Settings → Models → AI provider, enter an API key
 and check the connection to fetch available models and pick one for each slot.
-Selecting `~typesafe/jev-latest` in the Router model picker moves only routing to Jev. In the 20-production-item comparison,
+The OpenRouter Router defaults to Jev (`~typesafe/jev-latest`). In the 20-production-item comparison,
 Jev scored 5/5 on disputed cases, averaged 0.37 seconds, and cost about ¥0.026
-per route, but it does not show decision reasons. Checking **Use OpenRouter** uses the selected OpenRouter models for Router, high, middle, low, and image analysis. Turning it off retains the API key and all model choices.
+per route, but it does not show decision reasons. Changing providers retains the OpenRouter API key and model choices.
 
 Image reading defaults to GLM-5.3-Flash. After checking the OpenRouter connection,
 use **Image analysis model** to search for and select a model that supports image input.
@@ -506,7 +508,7 @@ An unset selection retains the GLM-5.3-Flash default. This choice is independent
 the main provider's image model and survives turning OpenRouter off. Meaning search
 continues to use Qwen3-Embedding-8B on the main backend.
 
-![Settings: profile, models with OpenRouter to open, web search, AI usage, this device, input, daily check-in, backup, then Voice and Integrations to open](../captures/en/settings.png)
+![Settings: profile, provider and model selection, web search, AI usage, this device, input, daily check-in, backup, then Voice and Integrations to open](../captures/en/settings.png)
 
 | For | Slot chosen with OpenRouter | Default |
 | --- | --- | --- |
@@ -519,7 +521,7 @@ continues to use Qwen3-Embedding-8B on the main backend.
 | Answers for Always think deeply, outside check-ins | high | Nemotron 3.5 Super VL |
 | Answers for deep requests (reads too for the infographic, which has no lookup tools) | high | Nemotron Ultra |
 | Reading images / OCR | Image analysis model | GLM-5.3-Flash |
-| Routing | router (or Jev) | Nemotron 3 Super |
+| Routing | router | Jev on OpenRouter, Nemotron 3 Super on Nebius |
 | Workflow review | middle | Nemotron 3.5 Super VL |
 | Persona drafting and editing | high | Nemotron Ultra |
 | Meaning-search embeddings | fixed | Qwen3-Embedding-8B |
@@ -557,7 +559,7 @@ Use `@ai` to ask the built-in AI without choosing a persona. For example, “`@a
 
 You can choose the built-in AI even with external integration enabled. Type `@` to see **Built-in AI**, which inserts `@ai`. **External agent**, inserting `@agent`, is offered only when external integration is enabled and a connection is configured. The addresses have fixed destinations: `@ai` is built-in and `@agent` is external.
 
-The built-in AI can also read whole threads, the persona list, persona notes, schedule lists and the shipped help specification. Web search is available when a search API key is configured. It searches and answers only. It does not register schedules, save private notes or perform external actions such as sending email. The conversation and answers remain on the timeline. Replying continues with the built-in AI; a fresh `@agent` or persona mention switches the recipient.
+The built-in AI can also read whole threads, the persona list, persona notes, schedule lists and the shipped help specification. Web search is available when the selected search service is configured. It searches and answers only. It does not register schedules, save private notes or perform external actions such as sending email. The conversation and answers remain on the timeline. Replying continues with the built-in AI; a fresh `@agent` or persona mention switches the recipient.
 
 ### Direct requests to the external agent
 
@@ -577,7 +579,7 @@ The agent must support the new MCP tools. For Hermes, see [Hermes Agent setup](h
 - Nebius Token Factory provides Nemotron inference, GLM image reading, and Qwen embeddings.
 - The browser sends requests to the Go API, which holds the keys and runs reactions asynchronously.
 - In production, Cloud Run hosts the API, Firebase Hosting serves the page, and Firestore and Cloud Storage persist user data. Local mode stores data on disk.
-- Tavily is the web search provider; each user enters their own key.
+- Under Settings → Web search → Search service, OpenAI and Gemini users can select OpenAI Web Search and Google Search respectively. Tavily is the default. Built-in search uses the active provider’s key and a search-capable default model. The private timeline displays Google’s answer with its sources and suggestions. The first view searches automatically. Later views load the saved answer text from private chat history, including after switching providers. Only the live answer shows Google’s supplied source list and search suggestions.
 
 ## Integrations at a glance
 

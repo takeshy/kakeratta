@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { googleSearchAnswer } from "../frontend/src/google-search.js";
 import { renderMarkdown, spokenText } from "../frontend/src/markdown.js";
 
 // The same minimal DOM the other view tests use: element creation, text
@@ -34,6 +35,14 @@ function withDOM(run) {
     run();
   };
 }
+
+test("Google Search answers render Markdown alongside their sources", withDOM(() => {
+  const answer = googleSearchAnswer({ text: "## News\n- **Update**", sources: [{ label: "Source", url: "https://example.com" }] });
+  assert.equal(text(tags(answer, "H4")[0]), "News");
+  assert.equal(text(tags(answer, "LI")[0]), "Update");
+  assert.equal(text(tags(answer, "STRONG")[0]), "Update");
+  assert.equal(text(tags(answer, "A")[0]), "Source");
+}));
 
 test("block markdown reads as itself: headings, lists, tasks, tables, quotes, fences", withDOM(() => {
   const view = renderMarkdown("# Heading\n- one\n- [x] done\n- [ ] todo\n1. first\n| a | b |\n| --- | --- |\n| 1 | 2 |\n> quoted\n> second\n```\nlet x = 1\n```");

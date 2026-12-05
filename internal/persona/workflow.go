@@ -396,7 +396,7 @@ func (r *Runner) review(ctx context.Context, client *llm.Client, settings store.
 		if parseErr == nil {
 			return &verdict, nil
 		}
-		messages = append(messages, llm.Message{Role: "assistant", Content: reply.Content, Calls: reply.Calls})
+		messages = append(messages, reply.AssistantMessage())
 		if len(reply.Calls) > 0 {
 			// Every call needs its tool result, or the next request is refused.
 			for _, call := range reply.Calls {

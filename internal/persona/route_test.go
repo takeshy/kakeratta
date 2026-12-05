@@ -140,7 +140,7 @@ func TestJevRoutesEveryPersonaThroughOneDecisionsRequest(t *testing.T) {
 }
 
 func TestJevNeedsOpenRouterSelectionAndItsKey(t *testing.T) {
-	if jevConfigured(store.Settings{OpenRouterMode: true, OpenRouterRouterModel: store.OpenRouterRouter, OpenRouterAPIKey: "key", JevEnabled: true}) {
+	if jevConfigured(store.Settings{OpenRouterMode: true, OpenRouterRouterModel: store.OpenRouterMiddle, OpenRouterAPIKey: "key", JevEnabled: true}) {
 		t.Fatal("a legacy toggle must not override the selected router")
 	}
 	for _, tc := range []struct {

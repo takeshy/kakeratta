@@ -124,14 +124,17 @@ export const api = {
   editFact: (id, fact, text) => call("PUT", `/api/personas/${encodeURIComponent(id)}/memory/fact?${new URLSearchParams({ fact })}`, { text }),
   forgetFact: (id, fact) => call("DELETE", `/api/personas/${encodeURIComponent(id)}/memory/fact?${new URLSearchParams({ fact })}`),
 
-  checkSearch: () => call("POST", "/api/search/check"),
+  checkSearch: () => call("POST", "/api/search/check?language=" + encodeURIComponent(getLanguage())),
+  googleSearchHistory: (id) => call("GET", "/api/entry/" + encodeURIComponent(id) + "/google-search"),
+  googleSearch: (id) => call("POST", "/api/entry/" + encodeURIComponent(id) + "/google-search?language=" + encodeURIComponent(getLanguage())),
   settings: () => call("GET", "/api/settings"),
   requests: () => call("GET", "/api/requests"),
   setRequestNotify: (id, notify) => call("PUT", `/api/requests/${encodeURIComponent(id)}/notify`, { notify }),
   startExport: () => call("POST", "/api/export"),
   closeAccount: () => call("DELETE", "/api/workspace", { confirm: true }),
   saveSettings: (settings) => call("PUT", "/api/settings", settings),
-  models: () => call("GET", "/api/models"),
+  models: (provider) => call("GET", provider ? `/api/models?provider=${encodeURIComponent(provider)}` : "/api/models"),
+  checkModel: provider => call("POST", `/api/models/check/${encodeURIComponent(provider)}`),
   openRouterModels: () => call("GET", "/api/openrouter/models"),
 
   on(listener) {

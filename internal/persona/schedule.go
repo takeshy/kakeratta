@@ -84,7 +84,7 @@ func (r *Runner) scheduleTimeline(ctx context.Context, now time.Time, zone *time
 // registry is the tool set as it exists for this workspace: the user's search
 // key, the operator's endpoints, and the app's own wake bookkeeping.
 func (r *Runner) registry(settings store.Settings) *tools.Registry {
-	return tools.New(r.tools).WithSearch(r.search).WithTavilyKey(settings.Search.APIKey).
+	return tools.New(r.tools).WithSearch(r.search).WithWorkspaceSearch(settings).
 		WithSchedules(r.store).WithZone(settings.TimeZone)
 }
 

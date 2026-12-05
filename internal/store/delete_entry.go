@@ -56,6 +56,17 @@ func (s *Store) deleteEntryLocked(ctx context.Context, id string) ([]timeline.En
 		ids[entry.ID] = true
 		affected[s.timelineRefs[entry.ID].day] = true
 	}
+	for _, entry := range gone {
+		if len(entry.GoogleSearchQueries) > 0 {
+			path, err := s.recordPath(RecordGoogleHistory, entry.ID)
+			if err != nil {
+				return nil, err
+			}
+			if err = os.Remove(path); err != nil && !os.IsNotExist(err) {
+				return nil, err
+			}
+		}
+	}
 	for day := range affected {
 		kept := []timeline.Entry{}
 		for _, entry := range entries {
@@ -161,6 +172,11 @@ func (w *FirestoreWorkspace) DeleteEntry(ctx context.Context, id string) ([]time
 			passages = append(passages, docs...)
 		}
 		for _, deleted := range gone {
+			if len(deleted.GoogleSearchQueries) > 0 {
+				if err := tx.Delete(w.user.Collection(RecordGoogleHistory).Doc(deleted.ID)); err != nil {
+					return err
+				}
+			}
 			if err := tx.Delete(w.timeline().Doc(deleted.ID)); err != nil {
 				return err
 			}

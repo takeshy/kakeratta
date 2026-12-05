@@ -3,7 +3,7 @@ type: "Integration"
 title: "External agents, tools, and sharing"
 description: "Japanese and English Alexa voice posts and read-aloud, external-agent answers, direct requests, posts as a persona and the connected Timeline import over MCP, permitted tools and Geo MCP availability, the shipped specification, weather forecasts, selected publication to Bluesky, and the separate personal Google Bridge application with owner-direct-request writes and code-driven Hermes review delivery."
 tags: ["alexa", "mcp", "agent", "direct-request", "persona-post", "timeline-import", "tools", "support", "bluesky", "sharing", "weather", "google-bridge"]
-updated: "2026-10-30"
+updated: "2026-12-05"
 ---
 
 Alexa voice posts and read-aloud, external-agent answers, direct requests, posts as a persona and the connected Timeline import over MCP, permitted tools and Geo MCP availability, the shipped specification, weather forecasts, selected publication to Bluesky, and the separate personal Google Bridge application with owner-direct-request writes and code-driven Hermes review delivery.
@@ -163,7 +163,7 @@ For built-in answer research, `Set.ReadAvailable` additionally filters out tools
 
 | Tool or path | Configuration and implementation |
 | --- | --- |
-| `web_search` | User search key and Tavily client |
+| `web_search` | Tavily by default, or the selected OpenAI/Gemini profile’s native search |
 | `place_search` | Operator name/nearby search endpoints |
 | `weather_forecast` | Operator WeatherAPI key and base URL; read-only current weather and forecasts |
 | `timeline_search` | Workspace search Service |
@@ -184,6 +184,8 @@ The host calls an operator-configured `reverse_geocode` tool to label new posts 
 `web_search` accepts `query` and optional `topic` (`general` or `news`), `time_range` (`day`, `week`, `month`, `year`), and publication-date bounds `start_date` / `end_date` (`YYYY-MM-DD`). The tool rejects empty or non-string filters, unknown categories or periods, invalid dates, reversed date bounds, and a relative period combined with date bounds before making a provider request. `Client.SearchWithOptions` validates the options and forwards them to Tavily; `Client.Search` keeps the ordinary unfiltered search used by settings key verification.
 
 News searches without any period default to `time_range: day`. Explicit relative periods or date bounds take precedence over this default. Tool instructions ask personas to use `topic: news` with `time_range: day` for latest-news requests and morning news digests, honor a user-specified period, and disclose when they widen the search. Category selection is performed by the persona, not by matching words in the query. Ordinary searches remain unfiltered unless a period is supplied. These filters use the provider's publication-date semantics, rather than a host-enforced guarantee of exact hours or complete news coverage; see [Tavily's date-filter guide](https://help.tavily.com/articles/3347142954-best-practices).
+
+Native search uses the active profile’s standard model, sends publication constraints as search instructions, and requires no Tavily key. OpenAI requests a single hosted search with its Responses API. The research stage receives its findings and citations. For Gemini, the remark carries only search queries. The first private view starts Google Search automatically and displays its answer, sources and suggestions. Later views read the answer text from the owner's private chat history. This history is outside persona memory, sharing and exports. See [native search adapters](../../internal/websearch/native.go) and [private timeline tests](../../internal/server/native_search_test.go).
 
 Provider `published_date` values are retained in results and shown with source URLs in research text when available. No publication date is invented when absent. Instructions distinguish publication time from search rank and do not present undated results as today's news. The same declared tool and validation serve built-in research and external-agent reads. Verification: [web_test.go](../../internal/tools/web_test.go) exercises requests through the tool to the HTTP transport, default daily news, explicit weekly and historical periods, ordinary unfiltered searches, returned publication dates and sources, and rejection before network access.
 

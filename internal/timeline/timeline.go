@@ -57,8 +57,9 @@ const SummaryMonth = "month"
 
 // Source is a place a remark got something from, so a claim can be checked.
 type Source struct {
-	Label string `json:"label"`
-	URL   string `json:"url"`
+	GoogleSearchQuery string `json:"googleSearchQuery,omitempty"`
+	Label             string `json:"label"`
+	URL               string `json:"url"`
 }
 
 // Place is where the user was. It is optional on purpose: a post from a desktop
@@ -173,8 +174,9 @@ type Entry struct {
 	// separate memories was for.
 	Root string `json:"root,omitempty"`
 	// ReplyTo is the entry being answered, for display.
-	ReplyTo string   `json:"replyTo,omitempty"`
-	Sources []Source `json:"sources,omitempty"`
+	ReplyTo             string   `json:"replyTo,omitempty"`
+	Sources             []Source `json:"sources,omitempty"`
+	GoogleSearchQueries []string `json:"googleSearchQueries,omitempty"`
 	// Notes are the paths of the notes a persona wrote in the turn that
 	// produced this remark. A remark on a post always leaves a note behind,
 	// and this is how the remark leads to it.

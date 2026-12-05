@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -241,3 +242,26 @@ func speakerContract(t *testing.T, w Workspace) {
 }
 
 func TestFileSpeakerEntries(t *testing.T) { speakerContract(t, open(t)) }
+
+func TestExpiredGoogleHistoryIsRemovedFromDisk(t *testing.T) {
+	s, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.UpdateRecord(context.Background(), RecordGoogleHistory, "old", time.Now().Add(-time.Hour), func([]byte, bool) ([]byte, error) { return []byte(`"expired text"`), nil }); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := s.Record(context.Background(), RecordGoogleHistory, "old"); ok || err != nil {
+		t.Fatal("expired answer still readable", err)
+	}
+	if err := s.PruneGoogleSearchHistory(); err != nil {
+		t.Fatal(err)
+	}
+	path, err := s.recordPath(RecordGoogleHistory, "old")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatal("expired answer still on disk", err)
+	}
+}

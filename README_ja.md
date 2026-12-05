@@ -88,8 +88,7 @@ Hermesが重要なメールと今日・明日の予定を選び、Timelineへ取
 
 ## ローカルで動かす
 
-Go 1.26以降・Node.js・[Task](https://taskfile.dev) と、Nebius Token Factoryの
-APIキーが必要です。[mise](https://mise.jdx.dev) を使う場合は `mise install` で
+Go 1.26以降・Node.js・[Task](https://taskfile.dev) と、Nebius Token Factory・OpenRouter・OpenAI・Gemini のいずれかの API キーが必要です。[mise](https://mise.jdx.dev) を使う場合は `mise install` で
 [mise.toml](mise.toml) に指定したツールを導入できます。
 
 ```sh
@@ -199,7 +198,9 @@ Tavilyの手厚い無料枠も開発中に大いに助かりました。担当�
 これらの点から、Tavilyは使用量を抑えつつAI担当に最新の情報を届けるための
 実用的な選択でした。
 
-OpenRouterも選べます。
+設定で OpenRouter・OpenAI・Gemini も選べます。OpenAI と Gemini では Web 検索に Tavily または各社の内蔵検索を選べます。
+振り分けの初期値は OpenRouter が Jev、OpenAI と Gemini が各社の Decisions API です。
+接続先ごとに別の Router モデルも選べます。
 処理ごとにモデルを選び、小さいモデルの低コストと回答の速さを活かしながら、
 深い推論が必要な場面では上位モデルを使います。
 記憶と使える道具は担当ごとに分かれます。設定から投稿・画像・設定・担当・記憶を

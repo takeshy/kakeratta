@@ -288,8 +288,9 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		settings := tenant.store.ConfiguredSettings()
 		// The judge key is the operator's: it is sent to Token Factory only,
 		// whatever a judge's settings form says.
-		if settings.APIKey != g.options.JudgeAPIKey || settings.OpenRouterMode || settings.Provider != store.ProviderNebius || settings.Endpoint() != store.NebiusBaseURL {
+		if settings.APIKey != g.options.JudgeAPIKey || settings.ChatProvider != "" || settings.OpenRouterMode || settings.Provider != store.ProviderNebius || settings.Endpoint() != store.NebiusBaseURL {
 			settings.Provider, settings.BaseURL, settings.APIKey = store.ProviderNebius, store.NebiusBaseURL, g.options.JudgeAPIKey
+			settings.ChatProvider = ""
 			settings.OpenRouterMode = false
 			if err := tenant.store.SaveSettings(settings); err != nil {
 				fail(w, http.StatusInternalServerError, "judge settings unavailable")

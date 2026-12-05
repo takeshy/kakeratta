@@ -127,6 +127,15 @@ resource "google_firestore_field" "asks_ttl" {
   ttl_config {}
 }
 
+resource "google_firestore_field" "google_search_history_ttl" {
+  project    = var.project_id
+  database   = google_firestore_database.app.name
+  collection = "google-search-history"
+  field      = "expireAt"
+
+  ttl_config {}
+}
+
 resource "google_firestore_field" "trials_ttl" {
   project    = var.project_id
   database   = google_firestore_database.app.name

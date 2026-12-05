@@ -140,8 +140,8 @@ func TestLegacyJevMigratesToOpenRouterSelection(t *testing.T) {
 	if got.JevEnabled || !got.OpenRouterMode || got.OpenRouterRouterModel != "~typesafe/jev-latest" {
 		t.Fatalf("legacy Jev settings were not migrated: %+v", got)
 	}
-	got.OpenRouterRouterModel = OpenRouterRouter
-	if next := normaliseConfiguredSettings(got); next.OpenRouterRouterModel != OpenRouterRouter {
+	got.OpenRouterRouterModel = OpenRouterMiddle
+	if next := normaliseConfiguredSettings(got); next.OpenRouterRouterModel != OpenRouterMiddle {
 		t.Fatal("legacy Jev must not override a later router selection")
 	}
 }
@@ -167,6 +167,22 @@ func TestOpenRouterVisionDefaultAndPersistence(t *testing.T) {
 			if got.OpenRouterVisionModel != want || got.VisionModel != "main-provider-vision" {
 				t.Fatalf("vision selections = %q / %q", got.OpenRouterVisionModel, got.VisionModel)
 			}
+		}
+	}
+}
+
+func TestOpenRouterDefaultAndSavedRouter(t *testing.T) {
+	if defaultSettings().OpenRouterRouterModel != "~typesafe/jev-latest" {
+		t.Fatal("new workspaces must default to Jev on OpenRouter")
+	}
+	for _, saved := range []string{"", "  ", OpenRouterMiddle, "chosen/router"} {
+		got := normaliseConfiguredSettings(Settings{OpenRouterRouterModel: saved}).OpenRouterRouterModel
+		want := saved
+		if saved == "" || saved == "  " {
+			want = "~typesafe/jev-latest"
+		}
+		if got != want {
+			t.Fatalf("saved %q: got %q, want %q", saved, got, want)
 		}
 	}
 }

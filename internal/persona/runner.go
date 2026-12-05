@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -306,11 +307,14 @@ type RoutingCheck struct {
 }
 
 func routeConfigured(ctx context.Context, client *llm.Client, settings store.Settings, skills []Skill, thread []Entryish, trigger Entryish) Routing {
-	if jevConfigured(settings) {
-		if client != nil && client.Observe != nil {
+	if api, ok := routingDecisionsAPI(settings); ok {
+		if client == nil || client.HTTP == nil {
+			return Routing{Error: "routing is not configured"}
+		}
+		if client.Observe != nil {
 			ctx = llm.WithUsageObserver(ctx, client.Observe)
 		}
-		return RouteJev(ctx, openRouterDecisionsURL, settings.OpenRouterAPIKey, skills, thread, trigger)
+		return api.route(ctx, client.HTTP, client.APIKey, skills, thread, trigger)
 	}
 	model := strings.TrimSpace(settings.RouterModel)
 	if model == "" {
@@ -970,6 +974,18 @@ func (r *Runner) run(ctx context.Context, skill Skill, thread []timeline.Entry, 
 		r.emit("ask", map[string]any{"persona": skill.ID, "id": resumed.Ask.ID, "state": "fallback", "reason": resumed.Fallback, "trigger": trigger.ID})
 	}
 
+	if skill.ID == timeline.Agent && named && !listening && trigger.Speaker == timeline.User &&
+		!settings.OpenRouterMode && settings.ProviderProfiles[settings.ChatProvider].NativeWebSearch && set.ReadAvailable("web_search", post.Place) {
+		if query := directSearchQuery(trigger.Text); query != "" {
+			args, _ := json.Marshal(map[string]string{"query": query})
+			evidence := lookup([]ReadStep{{Type: "tool", Tool: "web_search", Args: string(args)}})
+			if settings.ChatProvider == "gemini" && len(readSources) > 0 {
+				answer = &Answer{Sources: []string{}}
+			} else {
+				messages = append(messages, llm.Message{Role: "user", Content: evidence})
+			}
+		}
+	}
 	if answer == nil && tidiesUp(wakeInstructions) {
 		// Nothing to answer: the phases do the tidying, reading as they go.
 		answer = &Answer{Sources: []string{}}
@@ -989,6 +1005,18 @@ func (r *Runner) run(ctx context.Context, skill Skill, thread []timeline.Entry, 
 		}
 	}
 
+	// The grounded answer is rendered by the private timeline. A model which
+	// has only requested that search has no Web evidence to publish yet.
+	for _, source := range readSources {
+		if source.GoogleSearchQuery != "" {
+			answer.Text = "Google 検索の回答"
+			if threadLanguage(thread) == "en" {
+				answer.Text = "Answer from Google Search"
+			}
+			answer.Unrelated = false
+			break
+		}
+	}
 	record.Answer = answer
 	encodedAnswer, _ := json.Marshal(answer)
 	phaseContext := user + "\n\nこのターンに読んだ内容:\n" + strings.Join(read, "\n\n") + "\n\n完成した Answer:\n" + string(encodedAnswer)
@@ -1171,6 +1199,13 @@ func (r *Runner) speak(ctx context.Context, skill Skill, root, text string, sour
 		ID: store.NewID("e"), Kind: timeline.KindRemark, Speaker: skill.ID,
 		Text: text, At: time.Now(), Root: root, ReplyTo: replyTo, Sources: dedupe(sources), Notes: notes, Model: slot,
 		Scheduled: scheduled,
+	}
+	// Keep only the requested queries in history. The browser obtains the
+	// grounded answer and suggestions together when showing the remark.
+	for _, source := range sources {
+		if q := source.GoogleSearchQuery; q != "" && !slices.Contains(remark.GoogleSearchQueries, q) {
+			remark.GoogleSearchQueries = append(remark.GoogleSearchQueries, q)
+		}
 	}
 	if skill.ID == timeline.Agent {
 		if trigger, ok := r.store.Entry(replyTo); ok {
