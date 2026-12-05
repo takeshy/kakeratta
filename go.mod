@@ -2,6 +2,8 @@ module github.com/takeshy/kakeratta
 
 go 1.26.0
 
+ignore ./tmp
+
 require (
 	cloud.google.com/go/firestore v1.22.0
 	cloud.google.com/go/storage v1.62.1

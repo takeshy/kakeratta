@@ -3,7 +3,7 @@ type: "Process"
 title: "Development and workspace operations"
 description: "Development, validation, Alexa skill setup, model usage inspection, Hermes on NemoClaw setup, remote Terraform state and variables, deployment, memory migration, location backfill, portable exports, workspace deletion, and personal Google Bridge startup, approval journals and key handling."
 tags: ["development", "usage", "deployment", "migration", "location", "export", "destroy", "google-bridge"]
-updated: "2026-11-02"
+updated: "2026-12-05"
 ---
 
 Development, validation, model usage inspection, remote Terraform state and variables, deployment, memory migration, location backfill, portable exports, workspace deletion, and personal Google Bridge startup, approval journals and key handling.
@@ -43,6 +43,8 @@ go test ./...
 node --test tests/*.test.js
 node frontend/build.mjs
 ```
+
+The root [go.mod](../../go.mod) excludes the workspace scratch directory `./tmp` from recursive Go package discovery, so local demo programs can coexist there when running `go test ./...`.
 
 Hermes shared-judge isolation tests run with `python3 -m unittest discover -s tests -p 'test_hermes_*.py'` (requires PyYAML). They mock inference and verify runtime MCP URLs, per-workspace state/locks, restricted tools, idle polling, and discovery validation; they do not establish a real Hermes CLI/provider run. See [judge setup](../guides/judge-access.md#shared-hermes-for-judges).
 
