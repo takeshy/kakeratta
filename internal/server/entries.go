@@ -98,12 +98,7 @@ func (s *Server) postEntry(w http.ResponseWriter, r *http.Request) {
 	if done {
 		return
 	}
-	text, err := s.formatDictation(r.Context(), body.Text, body.SpeechAutoSend)
-	if err != nil {
-		fail(w, http.StatusBadGateway, "文章を整えられませんでした。入力は残っています。再送信してください。")
-		return
-	}
-	body.Text = text
+	body.Text = s.formatDictation(r.Context(), body.Text, body.SpeechAutoSend)
 	if s.hasMultipleMentionedPeople(r.Context(), body.Text) {
 		fail(w, http.StatusBadRequest, "@で指名できる担当は1人だけです")
 		return
@@ -240,12 +235,7 @@ func (s *Server) postReply(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "返事の宛先が見つかりません")
 		return
 	}
-	text, err := s.formatDictation(r.Context(), body.Text, body.SpeechAutoSend)
-	if err != nil {
-		fail(w, http.StatusBadGateway, "文章を整えられませんでした。入力は残っています。再送信してください。")
-		return
-	}
-	body.Text = text
+	body.Text = s.formatDictation(r.Context(), body.Text, body.SpeechAutoSend)
 	if s.hasMultipleMentionedPeople(r.Context(), body.Text) {
 		fail(w, http.StatusBadRequest, "@で指名できる担当は1人だけです")
 		return

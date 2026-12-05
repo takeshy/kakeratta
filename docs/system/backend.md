@@ -82,6 +82,8 @@ Verification: [place_test.go](../../internal/server/place_test.go) checks immedi
 
 The device outbox supplies `clientId` and `clientAt`. An existing ID with the same hash returns the existing entry; different content for the same ID receives a 409. `clientEntry` answers retries early, before formatting or fetching; `CreateEntry` in `land` makes acceptance exclusive when simultaneous requests with the same ID pass that check.
 
+For voice auto-sends with polishing enabled, posts and replies allow up to 12 seconds for the low model. If the transcript exceeds 32,000 bytes, the provider fails, or the model returns unusable or token-limited output, the original transcript goes through normal validation and storage. See [dictation tests](../../internal/server/dictation_test.go).
+
 Replies check that the target exists and is not deleted. Editing a post saves its routing request with `UpdateText` using the same persistence ordering, clearing the old routing result before the request can be claimed, then notifies its previous recipients and routes the new content. Monthly app summaries are edited without routing. Deletion respects thread and reply relationships, takes the deleted entries' kakera records out, removes facts resting only on the deleted posts, and wakes active personas that lost records to cancel schedules tied to those posts (see [Deleted kakera](./personas.md#deleted-kakera)). The images of deleted entries are removed from the blob store after the entries. Saving image analysis requires the entry to still exist.
 
 ## Implementation and verification

@@ -449,7 +449,7 @@ Where vectors live:
 
 ## Voice input
 
-Dictation uses browser speech recognition. “Polish text with AI before auto-send”, under Voice in Settings, is OFF by default. When enabled, only a spoken send phrase triggers polishing by the low model (Nemotron 3.5 Lightning by default), before posting or replying. Manual sends and silence stops do not trigger polishing. If polishing fails, the draft remains without being posted.
+Dictation uses browser speech recognition. “Polish text with AI before auto-send”, under Voice in Settings, is OFF by default. When enabled, only a spoken send phrase triggers polishing by the low model (Nemotron 3.5 Lightning by default), before posting or replying. Manual sends and silence stops do not trigger polishing. If the AI is unavailable or takes too long, the app sends the original transcript.
 
 ## Monthly AI usage
 

@@ -53,7 +53,6 @@ const EN = {
   "接続情報の削除を完了できませんでした": "Could not finish deleting the connection details.",
   "手元のワークスペースは、アプリを止めてから保存先のディレクトリを削除してください": "For a local workspace, stop the app and delete its storage directory.",
   "投稿を読めませんでした": "Could not read the post.",
-  "文章を整えられませんでした。入力は残っています。再送信してください。": "Could not format the text. Your input is preserved. Send it again.",
   "@で指名できる担当は1人だけです": "Mention only one persona per post.",
   "空の投稿です": "The post is empty.",
   "投稿IDが別の内容に使われています": "This post ID is already used for different content.",

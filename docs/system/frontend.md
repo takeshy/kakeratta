@@ -334,7 +334,7 @@ The current recognition path uses browser SpeechRecognition / webkitSpeechRecogn
 
 ## Automatic submission and read-aloud
 
-Posts and replies marked `speechAutoSend` optionally call `formatDictation` before persistence. The low model adjusts punctuation and line breaks while preserving meaning, tone, names, numbers, and other content. On failure, the entry is not saved, and the input is retained for retry.
+Posts and replies marked `speechAutoSend` optionally call `formatDictation` before persistence. The low model adjusts punctuation and line breaks while preserving meaning, tone, names, numbers, and other content. If polishing fails or times out, the server saves the original transcript. The outbox handles the acknowledgement and removes the pending entry as usual.
 
 Read-aloud uses browser speechSynthesis. It selects a voice matching the interface language, a rate, and a conversation, and handles stopping and switching conversations. Delayed completion from old speech must not alter the new conversation's state.
 

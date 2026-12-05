@@ -5,19 +5,35 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/takeshy/kakeratta/internal/store"
 	"github.com/takeshy/kakeratta/internal/timeline"
 )
 
 func TestDictationFormattingBeforePersistence(t *testing.T) {
+	const raw = "えー明日は10時に行きます"
+	const polished = "明日は10時に行きます。"
+	const valid = `{"text":"明日は10時に行きます。"}`
+	long := strings.Repeat("あ", 10667)
 	for _, tc := range []struct {
-		name               string
-		enabled, auto, bad bool
+		name                  string
+		enabled, auto         bool
+		input, output, finish string
+		status                int
+		want                  string
+		calls                 int
 	}{
-		{"auto on", true, true, false}, {"auto off", false, true, false},
-		{"manual on", true, false, false}, {"failed format", true, true, true},
+		{"auto on", true, true, raw, valid, "stop", 200, polished, 1},
+		{"auto off", false, true, raw, "", "", 200, raw, 0},
+		{"manual on", true, false, raw, "", "", 200, raw, 0},
+		{"payment required", true, true, raw, "", "", 402, raw, 1},
+		{"empty text", true, true, raw, `{"text":""}`, "stop", 200, raw, 1},
+		{"invalid JSON", true, true, raw, `{"text":`, "stop", 200, raw, 1},
+		{"token limit", true, true, raw, valid, "length", 200, raw, 1},
+		{"long transcript", true, true, long, "", "", 200, long, 0},
 	} {
 		for _, path := range []string{"/api/post", "/api/reply"} {
 			t.Run(tc.name+path, func(t *testing.T) {
@@ -33,11 +49,11 @@ func TestDictationFormattingBeforePersistence(t *testing.T) {
 					if request.Model != "light-model" {
 						t.Errorf("model = %q", request.Model)
 					}
-					content := `{"text":"明日は10時に行きます。"}`
-					if tc.bad {
-						content = `{"text":""}`
+					if tc.status != http.StatusOK {
+						http.Error(w, "provider rejected request", tc.status)
+						return
 					}
-					_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"content": content}}}})
+					_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"content": tc.output}, "finish_reason": tc.finish}}})
 				}))
 				defer model.Close()
 				server, s := app(t)
@@ -50,44 +66,35 @@ func TestDictationFormattingBeforePersistence(t *testing.T) {
 				if err := s.Append(timeline.Entry{ID: "parent", Root: "parent", Kind: timeline.KindPost, Speaker: timeline.User, Text: "parent"}); err != nil {
 					t.Fatal(err)
 				}
-				raw := "えー明日は10時に行きます"
-				body, _ := json.Marshal(map[string]any{"text": raw, "replyTo": "parent", "speechAutoSend": tc.auto})
-				response := httptest.NewRecorder()
-				server.ServeHTTP(response, httptest.NewRequest("POST", path, bytes.NewReader(body)))
-				wantCalls := 0
-				if tc.auto && tc.enabled {
-					wantCalls = 1
-				}
-				if calls != wantCalls {
-					t.Fatalf("calls = %d", calls)
-				}
-				if tc.bad {
-					if response.Code != 502 {
-						t.Fatalf("status = %d", response.Code)
-					}
-					page, err := s.TimelinePage(t.Context(), 20, "")
-					if err != nil {
-						t.Fatal(err)
-					}
-					if len(page.Entries) != 1 || page.Entries[0].ID != "parent" {
-						t.Fatalf("failed formatting persisted a post: %+v", page.Entries)
-					}
-					return
-				}
-				if response.Code != 200 {
-					t.Fatalf("status = %d: %s", response.Code, response.Body.String())
-				}
-				var entry timeline.Entry
-				if err := json.Unmarshal(response.Body.Bytes(), &entry); err != nil {
+				const id = "local-12345678-1234-1234-1234-123456789abc"
+				body, err := json.Marshal(map[string]any{"clientId": id, "clientAt": time.Now().UTC(), "text": tc.input, "replyTo": "parent", "speechAutoSend": tc.auto})
+				if err != nil {
 					t.Fatal(err)
 				}
-				want := raw
-				if wantCalls == 1 {
-					want = "明日は10時に行きます。"
+				// The outbox reuses this request if it missed the first acknowledgement.
+				for range 2 {
+					response := httptest.NewRecorder()
+					server.ServeHTTP(response, httptest.NewRequest("POST", path, bytes.NewReader(body)))
+					if response.Code != http.StatusOK {
+						t.Fatalf("status = %d: %s", response.Code, response.Body.String())
+					}
+					var entry timeline.Entry
+					if err := json.Unmarshal(response.Body.Bytes(), &entry); err != nil {
+						t.Fatal(err)
+					}
+					if entry.ID != id || entry.Text != tc.want {
+						t.Fatalf("unexpected response for %s", entry.ID)
+					}
 				}
-				saved, ok := s.Entry(entry.ID)
-				if !ok || saved.Text != want {
-					t.Fatalf("saved = %+v", saved)
+				if calls != tc.calls {
+					t.Errorf("model calls = %d, want %d", calls, tc.calls)
+				}
+				saved, ok := s.Entry(id)
+				if !ok || saved.Text != tc.want {
+					t.Fatal("saved entry did not contain expected text")
+				}
+				if path == "/api/reply" && (saved.Root != "parent" || saved.ReplyTo != "parent") {
+					t.Fatalf("reply lost its parent: %+v", saved)
 				}
 			})
 		}
