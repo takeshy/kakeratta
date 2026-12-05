@@ -330,7 +330,7 @@ Verification: [push.test.js](../../tests/push.test.js) covers permission refusal
 
 The current recognition path uses browser SpeechRecognition / webkitSpeechRecognition. `createVoiceInput` connects the text field and controls, while `createDictation` builds the recognizer. It does not use a server recording-transcription API. The actual recognition provider and availability depend on the browser.
 
-`browser_speech.js` tracks final and interim recognition results, caret position, and manual edits. `speechDraft` applies send phrases, spoken punctuation and newline commands, and replacement rules. State tracking prevents revisions to interim recognition from resurrecting manually deleted text.
+`browser_speech.js` tracks final and interim recognition results, caret position, and manual edits. `speechDraft` applies send phrases, spoken punctuation and newline commands, and replacement rules. The Japanese default send phrase is `以上`. A saved phrase takes precedence, including an empty string that disables voice submission. State tracking prevents revisions to interim recognition from resurrecting manually deleted text.
 
 ## Automatic submission and read-aloud
 

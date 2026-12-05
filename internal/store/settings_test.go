@@ -2,6 +2,23 @@ package store
 
 import "testing"
 
+func TestDefaultAndSavedSpeechSendPhrase(t *testing.T) {
+	s := open(t)
+	settings := s.ConfiguredSettings()
+	if got := settings.Speech.SendPhrase; got != "以上" {
+		t.Fatalf("default send phrase = %q", got)
+	}
+	for _, phrase := range []string{"終わります", "送信", ""} {
+		settings.Speech.SendPhrase = phrase
+		if err := s.SaveSettings(settings); err != nil {
+			t.Fatal(err)
+		}
+		if got := s.Settings().Speech.SendPhrase; got != phrase {
+			t.Errorf("saved send phrase = %q, want %q", got, phrase)
+		}
+	}
+}
+
 func TestDefaultPersonasAreActiveAndSavedChoicesArePreserved(t *testing.T) {
 	s := open(t)
 	if got := s.Settings().Active; len(got) != 2 || got[0] != "routine" || got[1] != "infographic" {

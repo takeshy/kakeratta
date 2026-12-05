@@ -29,13 +29,19 @@ test("phrase language aliases, automatic language, and legacy edits are retained
   assert.equal(sendPhraseLanguage("cmn-Hans-CN"), "zh");
   assert.equal(defaultSendPhrase("zh-TW"), "");
   assert.equal(defaultSendPhrase("fr-CA"), "");
-  assert.equal(defaultSendPhrase("ja"), "終わります");
+  assert.equal(defaultSendPhrase("ja"), "以上");
   assert.equal(defaultSendPhrase("en"), "over");
   assert.equal(initialSendPhrase({ language: "en", sendPhraseProfiles: { en: "I'm done speaking" } }), "over");
   assert.equal(initialSendPhrase({ language: "de", sendPhrase: "over, オーバー" }), "");
   assert.equal(initialSendPhrase({ language: "de", sendPhrase: "my command" }), "my command");
   assert.equal(initialSendPhrase({ language: "de", sendPhrase: "" }), "");
   assert.equal(initialSendPhrase({ language: "de", sendPhrase: "old", sendPhraseProfiles: { de: "" } }), "");
+});
+
+test("the Japanese default submits a final transcript ending in 以上", () => {
+  assert.deepEqual(speechDraft("", "明日は晴れです。以上。", true), { text: "明日は晴れです。", send: true });
+  assert.equal(speechDraft("", "明日は晴れです。以上", false).send, false);
+  assert.equal(speechDraft("", "今日は以上です。", true).send, false);
 });
 
 test("multilingual send commands match whole words or unspaced script endings", () => {

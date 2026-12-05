@@ -260,7 +260,7 @@ func defaultSettings() Settings {
 			Provider:       "browser",
 			Language:       "auto",
 			SilenceSeconds: 3,
-			SendPhrase:     "終わります",
+			SendPhrase:     "以上",
 		},
 		ReadAloudRate: 1.2,
 	}

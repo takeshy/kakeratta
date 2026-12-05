@@ -1,4 +1,5 @@
 import { applyReplacementRules } from "./replacements.js";
+import { defaultSendPhrase } from "./send_phrases.js";
 import { trailingCommand } from "./speech_commands.js";
 // Turns browser speech recognition results into draft text: send phrases,
 // spoken symbols, and replacement rules. Pure, so it runs under plain node
@@ -6,7 +7,7 @@ import { trailingCommand } from "./speech_commands.js";
 
 // speechDraft appends the transcript to whatever is already in the box and
 // reports whether the user spoke a send phrase ("over"), which copies & closes.
-export function speechDraft(base, transcript, final, sendPhrase = "終わります", _afterSilence = false, normalized = false, symbolCommands, replacements) {
+export function speechDraft(base, transcript, final, sendPhrase = defaultSendPhrase("ja"), _afterSilence = false, normalized = false, symbolCommands, replacements) {
   const phrases = sendPhrase.split(/[,、\n]/).map((phrase) => phrase.trim())
     .filter(Boolean).sort((a, b) => b.length - a.length);
   const pattern = phrases.map((phrase) => {
