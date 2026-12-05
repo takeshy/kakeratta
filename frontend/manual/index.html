@@ -817,13 +817,13 @@ mise exec -- go run ./tools/google-bridge/cmd/google-bridge</code></pre>
           <p>どの処理にどのモデルを使うか、接続先の切り替え、月ごとの利用金額の見方と、費用の目安を説明します。</p>
           <h3 id="ja-model-list">AI のモデル</h3>
           <p>設定 → モデル → AIプロバイダーで接続先を選びます。OpenAI・Gemini では API キーを入力して「モデル一覧を取得」を押します。モデルの候補は、現在の選択と各シリーズの新しい汎用モデルに絞って表示します。ほかのモデルは名前で検索するか、「すべてのモデルを表示」から選べます。ツール呼び出しに対応した「標準モデル」を選び、「標準モデルの接続確認」で短いツール呼び出しを試せます。振り分けの初期値は OpenRouter が Jev、OpenAI が Decisions（gpt-6-luna）、Gemini が Decisions（gemini-decision-1）です。「Routerモデル」で通常モデルにも変更できます。High・Low・画像解析は用途別に変更できます。画像解析には画像入力対応のモデルが必要です。キーとモデルは接続先ごとに保存されます。意味検索には従来の Embedding 接続を使います。</p>
+          <p>OpenAI・Gemini では Low モデルを「標準モデルを使う」にすると、Middle と同じモデルを使えます。「標準モデルの推論強度」（初期値 medium）と「Lowモデルの推論強度」（初期値 low）は個別に変更できます。「モデルの既定値」を選ぶとプロバイダーに任せます。</p>
           <p>Nebius Token Factory では、用途ごとに次のモデルを使います。設定画面で選ぶ必要はありません。</p>
           <div class="table-scroll">
             <table>
               <thead><tr><th>用途</th><th>モデル</th></tr></thead>
               <tbody>
-                <tr><td>振り分け、内蔵の調査（「詳しく」の依頼と常に熟考する担当以外）、ふだんの返事、メモ係</td><td>Nemotron 3 Super</td></tr>
-                <tr><td>「詳しく」の依頼と常に熟考する担当の調査、予定の計画と確認、常に熟考する担当の最終回答、毎日・毎月のチェックイン、記憶の整理、今日のまとめ・今月のまとめ</td><td>Nemotron 3.5 Super VL</td></tr>
+                <tr><td>担当への振り分け、調査、通常の回答と「常に熟考する」担当の回答、予定の計画とレビュー、記憶の記録・整理、チェックイン、毎日・毎月のまとめ</td><td>Nemotron 3.5 Super VL</td></tr>
                 <tr><td>深い回答が必要な依頼の最終回答</td><td>Nemotron Ultra</td></tr>
                 <tr><td>任意の音声入力整形</td><td>Nemotron 3.5 Lightning</td></tr>
                 <tr><td>画像の読み取り</td><td>GLM-5.3-Flash</td></tr>
@@ -833,14 +833,14 @@ mise exec -- go run ./tools/google-bridge/cmd/google-bridge</code></pre>
             </table>
           </div>
           <p><strong>常に熟考する</strong> がオンの担当は、通常の依頼でも最終回答を Super VL で生成します。「詳しく」「ちゃんと調べて」などの言葉を含む依頼は、最終回答を Ultra で生成します。お礼やふつうの追加質問は、常に熟考がオフなら通常のモデルのままです。</p>
-          <p>調べものにはふだん Super、「詳しく」などの深い依頼と常に熟考する担当では Super VL、予定の計画には Super VL を使います。1 回の回答で調べられる回数（読む・Web検索する）には上限があり、深い回答が必要な依頼や「常に熟考する」の担当では上限が広がります。設定されていない道具や、記憶を持たない担当の記憶検索は使いません。</p>
+          <p>調査と予定の計画には Super VL を使います。1 回の回答で調べられる回数（読む・Web検索する）には上限があり、深い回答が必要な依頼や「常に熟考する」の担当では上限が広がります。設定されていない道具や、記憶を持たない担当の記憶検索は使いません。</p>
           <p>Embedding は、投稿や回答を検索の索引に加えるときと、意味で検索するたびに使います。単価が低く、金額のほとんどは Nemotron の呼び出しです。</p>
           <h3 id="ja-ai-model">@ai が使うモデル</h3>
           <p><code>@ai</code> への質問は、ふだん Nemotron 3.5 Super VL で調べて答え、「詳しく」などの言葉があると Ultra で答えます。担当ごとの「常に熟考する」の設定には左右されません。金額は AI利用状況の「@ai」の行に入ります。</p>
           <h3 id="ja-openrouter">OpenRouter を使う</h3>
           <p><strong>設定 → モデル → AIプロバイダー → OpenRouter</strong> で API キーを入れて接続確認します。</p>
           <ul>
-            <li><strong>OpenRouter</strong> を選ぶと、Router・High・Middle・Low・画像解析に OpenRouter を使います。他の接続先に切り替えてもAPIキーとモデル選択は残るので、切り替えて比較できます。</li>
+            <li><strong>OpenRouter</strong> の既定は Router が Jev、Middle と Low が DeepSeek V4.1 Flash 1017、High が Kimi K3.1 Pro です。音声入力を整形する際は DeepSeek の推論強度を low にします。他の接続先に切り替えてもAPIキーとモデル選択は残るので、切り替えて比較できます。</li>
             <li>接続確認後、<strong>画像解析モデル</strong> で画像入力に対応したモデルを検索・選択できます。未設定時は従来どおり <strong>GLM-5.3-Flash</strong> を使います。選択は OpenRouter をオフにしても保持します。</li>
             <li>OpenRouter の <strong>Routerモデル</strong> の初期値は Jev（<strong>~typesafe/jev-latest</strong>）です。Jev は判定理由を表示しません。</li>
             <li>OpenRouter で選べるのは Router・High・Middle・Low・画像解析の枠で、各枠に任意のモデルを指定できます。意味検索の Embedding は切り替わらず、OpenRouter を使うときも Nebius の API キーで Qwen3-Embedding-8B を使います。</li>
@@ -860,7 +860,7 @@ mise exec -- go run ./tools/google-bridge/cmd/google-bridge</code></pre>
             <li><strong>定期処理</strong>：毎日のチェックイン、今日のまとめ・今月のまとめ、予定による起床は、投稿とは別に動きます。</li>
           </ul>
           <h3 id="ja-cost">投稿1件あたりの費用の例</h3>
-          <p>実際に投稿し、AI利用状況と同じ方法で金額を集計した例です。<strong>固定料金や今後の保証ではありません。</strong> 担当の数、記憶や履歴の量、文章の長さ、モデルの単価で変わります。</p>
+          <p>通常の回答に旧モデルの Nemotron 3 Super を使っていた時点の実測例です。<strong>固定料金や今後の保証ではありません。</strong> 担当の数、記憶や履歴の量、文章の長さ、モデルの単価で変わります。</p>
           <div class="table-scroll">
             <table>
               <thead><tr><th>投稿</th><th>動いた処理</th><th>金額（米ドル）</th></tr></thead>
@@ -1722,13 +1722,13 @@ mise exec -- go run ./tools/google-bridge/cmd/google-bridge</code></pre>
           <p>Which model does which job, switching providers, reading the monthly cost, and what a post costs.</p>
           <h3 id="en-model-list">AI models</h3>
           <p>Under Settings → Models → AI provider, select a provider. For OpenAI or Gemini, enter its API key and click Load models. Model pickers initially show the saved selection and a shortlist of general-purpose models. Search by ID or choose “Show all models” to find other entries in the provider catalog. Select a Default model with tool calling and click Test default model to send a short function call. High, Low and image analysis use the default model until you choose an override. The initial Router is Jev on OpenRouter, OpenAI Decisions (gpt-6-luna) on OpenAI, and Gemini Decisions (gemini-decision-1) on Gemini. Choose a regular Router model to override it. Image analysis needs image input. Each provider keeps its own key and selections. Semantic search continues to use the separately configured embedding connection.</p>
+          <p>On OpenAI and Gemini, leave the Low model on Use default model to share the Middle model. Set Default model reasoning effort (initially medium) and Low model reasoning effort (initially low) independently. Choose Model default to let the provider select the effort.</p>
           <p>With Nebius Token Factory these models are used for each job; there is nothing to choose in Settings.</p>
           <div class="table-scroll">
             <table>
               <thead><tr><th>Job</th><th>Model</th></tr></thead>
               <tbody>
-                <tr><td>Routing, built-in research (except for “in detail” requests and Always think deeply), ordinary replies, the note keeper</td><td>Nemotron 3 Super</td></tr>
-                <tr><td>Research for “in detail” requests and Always think deeply, schedule planning and review, final answers for Always think deeply, daily and monthly check-ins, memory tidying, the day's and month's summaries</td><td>Nemotron 3.5 Super VL</td></tr>
+                <tr><td>Persona routing, research, ordinary and Always think deeply answers, schedule planning and review, notes, check-ins, and daily and monthly summaries</td><td>Nemotron 3.5 Super VL</td></tr>
                 <tr><td>Final answers for deep requests</td><td>Nemotron Ultra</td></tr>
                 <tr><td>Optional dictation polishing</td><td>Nemotron 3.5 Lightning</td></tr>
                 <tr><td>Reading images</td><td>GLM-5.3-Flash</td></tr>
@@ -1738,14 +1738,14 @@ mise exec -- go run ./tools/google-bridge/cmd/google-bridge</code></pre>
             </table>
           </div>
           <p>Personas with <strong>Always think deeply</strong> on use Super VL for final answers to ordinary requests too. A request containing words such as “in detail” or “deep dive” gets an Ultra final answer. Thanks and ordinary follow-ups use the normal model unless Always think deeply is on.</p>
-          <p>Research uses Super, or Super VL for deep requests such as “in detail” and for Always think deeply; schedule planning uses Super VL. Each answer can only look things up (read or search the Web) a limited number of times; deep requests and personas with Always think deeply get a higher limit. Tools that are not set up, and memory searches for personas without memory, are not used.</p>
+          <p>Research and schedule planning use Super VL. Each answer can only look things up (read or search the Web) a limited number of times; deep requests and personas with Always think deeply get a higher limit. Tools that are not set up, and memory searches for personas without memory, are not used.</p>
           <p>Embeddings are made when posts and answers are added to the search index and each time a search runs by meaning. They cost little; nearly all of the bill is Nemotron calls.</p>
           <h3 id="en-ai-model">Models @ai uses</h3>
           <p>Questions to <code>@ai</code> are researched and answered on Nemotron 3.5 Super VL, or answered on Ultra when you ask “in detail.” Personas' Always think deeply setting does not affect it. Its cost appears on the @ai row of AI usage.</p>
           <h3 id="en-openrouter">Using OpenRouter</h3>
           <p>Under <strong>Settings → Models → AI provider → OpenRouter</strong>, enter an API key and check the connection.</p>
           <ul>
-            <li>Select <strong>OpenRouter</strong> to use OpenRouter for Router, High, Middle, Low, and image analysis. Switching providers retains the API key and model choices, so you can switch providers for comparison.</li>
+            <li>OpenRouter defaults to Jev for routing, DeepSeek V4.1 Flash 1017 for Middle and Low, and Kimi K3.1 Pro for High. DeepSeek uses low reasoning effort for dictation polishing. Switching providers retains the API key and model choices, so you can switch providers for comparison.</li>
             <li>After checking the connection, use <strong>Image analysis model</strong> to search for and select a model that supports image input. Unset selections use <strong>GLM-5.3-Flash</strong>, as before. Turning OpenRouter off retains your selection.</li>
             <li>The OpenRouter <strong>Router model</strong> defaults to Jev (<strong>~typesafe/jev-latest</strong>). Jev does not show decision reasons.</li>
             <li>OpenRouter covers the Router, High, Middle, Low and image-analysis slots, and each can be any model you choose. Meaning-search embeddings do not switch: they stay on Qwen3-Embedding-8B with your Nebius API key even with OpenRouter on.</li>
@@ -1765,7 +1765,7 @@ mise exec -- go run ./tools/google-bridge/cmd/google-bridge</code></pre>
             <li><strong>Scheduled work</strong>: daily check-ins, the day's and month's summaries and scheduled wakes run apart from your posts.</li>
           </ul>
           <h3 id="en-cost">Cost per post, measured</h3>
-          <p>These were measured by posting and totaling the cost the same way AI usage does. <strong>They are not a fixed price or a guarantee.</strong> They vary with the number of personas, the amount of memory and history, text length and model prices.</p>
+          <p>These examples were measured when ordinary replies used Nemotron 3 Super. <strong>They are not a fixed price or a guarantee.</strong> They vary with the number of personas, the amount of memory and history, text length and model prices.</p>
           <div class="table-scroll">
             <table>
               <thead><tr><th>Post (measured in Japanese)</th><th>What ran</th><th>Cost (USD)</th></tr></thead>

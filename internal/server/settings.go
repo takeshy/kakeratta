@@ -60,6 +60,14 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 				fail(w, http.StatusBadRequest, "Invalid AI provider profile")
 				return
 			}
+			for _, effort := range []string{profile.MiddleEffort, profile.LowEffort} {
+				switch effort {
+				case "", "default", "low", "medium", "high":
+				default:
+					fail(w, http.StatusBadRequest, "Invalid reasoning effort")
+					return
+				}
+			}
 			profile.APIKey = unmask(strings.TrimSpace(profile.APIKey), current.ProviderProfiles[id].APIKey)
 			next.ProviderProfiles[id] = profile
 		}
@@ -145,7 +153,7 @@ func (s *Server) checkModel(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), time.Minute)
 	defer cancel()
 	reply, err := client.Complete(ctx, llm.Request{
-		Purpose: "connection_check", Model: settings.MiddleModel,
+		Purpose: "connection_check", UseMiddleEffort: true, Model: settings.MiddleModel,
 		Messages: []llm.Message{{Role: "user", Content: "Call confirm to confirm the connection."}},
 		Tools:    []llm.Tool{{Name: "confirm", Description: "Confirm the connection."}}, ToolChoice: "required",
 	})
@@ -298,7 +306,7 @@ func (s *Server) getAbout(w http.ResponseWriter, r *http.Request) {
 			{"id": "openai", "label": "OpenAI", "endpoint": store.OpenAIBaseURL},
 			{"id": "gemini", "label": "Gemini", "endpoint": store.GeminiBaseURL},
 		},
-		"nemotron": map[string]string{"low": store.NemotronLightning, "middle": store.NemotronSuper, "high": store.NemotronUltra},
+		"nemotron": map[string]string{"low": store.NemotronLightning, "middle": store.NemotronSuperVL, "high": store.NemotronUltra},
 		// What the operator wired up, so the page can say what personas can reach.
 		"tools":      tools.New(s.tools).Names(),
 		"mcpServers": s.tools.MCP.Servers(),

@@ -306,7 +306,7 @@ func (r *Runner) tidyMemory(ctx context.Context, client *llm.Client, model strin
 	var next memo
 	var dropped []string
 	for attempt := 1; ; attempt++ {
-		reply, err := client.Complete(held, llm.Request{Purpose: "memory_tidy", Attempt: attempt, Model: model, Messages: messages, Tools: []llm.Tool{tool}, ToolChoice: "required"})
+		reply, err := client.Complete(held, llm.Request{Purpose: "memory_tidy", UseMiddleEffort: true, Attempt: attempt, Model: model, Messages: messages, Tools: []llm.Tool{tool}, ToolChoice: "required"})
 		if err != nil {
 			return nil, err
 		}

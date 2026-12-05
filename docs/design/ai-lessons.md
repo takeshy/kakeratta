@@ -19,12 +19,12 @@ to see it happen.
 ```
 post / reply
  ↓ the image is read once                  (GLM-5.3-Flash)
- ↓ routing           Nemotron Super (or optional Jev) matches it against each persona's routing condition
- ↓ every recipient, in parallel, one turn   (depth from explicit phrases; Super reads, Ultra answers deep requests or AlwaysUltra)
+ ↓ routing           Nemotron Super VL (or optional Jev) matches it against each persona's routing condition
+ ↓ every recipient, in parallel, one turn   (depth from explicit phrases; Super VL reads, Ultra answers explicit deep requests)
      read     → current facts and latest records, older records, timeline search, web search, places, routes
      answer   → final text and sources, plus whether a schedule is needed when permitted
      plan     → propose schedule changes; validate structure, ownership, and times in code
-     review   → Nemotron Super checks the plan only when it contains schedules
+     review   → Nemotron Super VL checks the plan only when it contains schedules
      execute  → stop at the first failed change; publish the answer after successful execution
      memory   → the note keeper decides what to retain after publication for related user turns, including silence
  ↓ once a day: the app summarises the day's posts, then every remembering persona checks in reading that summary
@@ -190,10 +190,10 @@ full workflow on Super and Ultra. That meant two ways of running a turn, a
 rule refusing tools on a low persona, and the person writing a persona having
 to guess how hard its posts would be.
 
-Built-in personas normally answer on Super, with recipients running in parallel.
+Built-in personas normally answer on Super VL, with recipients running in parallel.
 **Always think deeply** selects a considered final answer for ordinary requests too - Super VL on Nebius, Ultra elsewhere. Depth is fixed before the first model call by explicit phrases in the current post, such as "詳しく" or "in detail", or by AlwaysUltra. Models no longer choose depth or write a preliminary research plan. Ordinary turns have 10 reads and 2 Web searches; deep and AlwaysUltra turns have 20 and 4 from the start.
 
-Ordinary turns combine reading and answering on Super. On Nebius, deep turns with lookup tools read on Super VL and answer on Ultra, and AlwaysUltra turns read and answer on Super VL in one loop; personas without lookup tools of their own, such as the infographic, keep the combined loop on their answer model. Research reports the remaining Web-search allowance each round and removes exhausted or unavailable reads from the schema. Web exhaustion still permits other reads or a final answer (`finish_read` during split research). Schedule planning and its review run on Super VL on Nebius (see section 14); only plans containing schedules receive model review.
+Ordinary turns combine reading and answering on Super VL. On Nebius, deep turns with lookup tools read on Super VL and answer on Ultra, and AlwaysUltra turns read and answer on Super VL in one loop; personas without lookup tools of their own, such as the infographic, keep the combined loop on their answer model. Research reports the remaining Web-search allowance each round and removes exhausted or unavailable reads from the schema. Web exhaustion still permits other reads or a final answer (`finish_read` during split research). Schedule planning and its review run on Super VL on Nebius (see section 14); only plans containing schedules receive model review.
 
 The former standalone Lightning check judged 15 synthetic replies correctly in 0.67 seconds on average on 2026-09-22; Super also got 15/15 but took 1.30 seconds at about five times the cost. Real use later exposed a false result for a short "詳しく" reply. The separate check has been removed. Each remark still records the final-answer model slot, and the timeline marks Ultra answers.
 
@@ -303,8 +303,7 @@ persona's answer did the same, and another turn timed out after 240 seconds.
 
 Routing, ordinary answers and notes went back to Super, and on October 28 the
 daily run moved back to Super as well after a nine-persona run fell from about
-$0.061 on Super VL to $0.025 on Super. Super VL keeps the work that is rare or
-carries forward: reads for deep and AlwaysUltra turns, AlwaysUltra answers, and
+$0.061 on Super VL to $0.025 on Super. At the time, Super VL handled infrequent work or decisions with lasting effects: reads for deep and AlwaysUltra turns, AlwaysUltra answers, and
 schedule planning and review. The first posts after the change cost about 0.4
 to 0.55 yen each, routing included, and finished in six to seven seconds.
 

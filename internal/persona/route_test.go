@@ -66,42 +66,34 @@ func TestRoutingKeepsExclusionReasonsByID(t *testing.T) {
 	}
 }
 
-// Routing defaults to Super unless a Router model is selected.
-func TestRoutingUsesSuper(t *testing.T) {
-	if got := routingModel(); got != store.NemotronSuper {
+// Routing defaults to Super VL unless a Router model is selected.
+func TestRoutingUsesSuperVL(t *testing.T) {
+	if got := routingModel(); got != store.NemotronSuperVL {
 		t.Fatalf("routing model = %q", got)
 	}
 }
 
-// On Nebius with the shipped middle model, ordinary answers and notes stay on
-// Super; reads for a deep request, schedule planning, review, AlwaysUltra
-// answers and the daily run on Super VL. OpenRouter shares Super's model name, so it must not
-// be mistaken for Nebius; there, and on another endpoint or with a chosen
-// middle model, every job keeps its slot.
 func TestNebiusAssignsEachJobItsModel(t *testing.T) {
-	type want struct{ everyday, deepRead, planning, considered string }
+	type want struct{ everyday, considered string }
 	for _, tc := range []struct {
 		name   string
 		client *llm.Client
 		middle string
 		want   want
 	}{
-		{"Nebius", llm.New(store.NebiusBaseURL+"/", ""), store.NemotronSuper,
-			want{store.NemotronSuper, store.NemotronSuperVL, store.NemotronSuperVL, store.NemotronSuperVL}},
+		{"Nebius", llm.New(store.NebiusBaseURL+"/", ""), store.NemotronSuperVL,
+			want{store.NemotronSuperVL, store.NemotronSuperVL}},
 		{"OpenRouter", llm.NewOpenRouter(store.OpenRouterBaseURL, "key"), store.OpenRouterMiddle,
-			want{store.OpenRouterMiddle, store.OpenRouterMiddle, store.OpenRouterMiddle, store.NemotronUltra}},
-		{"custom endpoint", llm.New("https://custom.example/v1", ""), store.NemotronSuper,
-			want{store.NemotronSuper, store.NemotronSuper, store.NemotronSuper, store.NemotronUltra}},
+			want{store.OpenRouterMiddle, store.NemotronUltra}},
+		{"custom endpoint", llm.New("https://custom.example/v1", ""), store.NemotronSuperVL,
+			want{store.NemotronSuperVL, store.NemotronUltra}},
 		{"chosen middle", llm.New(store.NebiusBaseURL, ""), "custom-middle",
-			want{"custom-middle", "custom-middle", "custom-middle", store.NemotronUltra}},
+			want{"custom-middle", store.NemotronUltra}},
 	} {
 		settings := store.Settings{MiddleModel: tc.middle, HighModel: store.NemotronUltra, LowModel: store.NemotronLightning}
-		got := want{personaModel(settings), deepReadModel(tc.client, settings), reviewModel(tc.client, settings), consideredModel(tc.client, settings)}
+		got := want{personaModel(settings), consideredModel(tc.client, settings)}
 		if got != tc.want {
 			t.Fatalf("%s: models = %+v, want %+v", tc.name, got, tc.want)
-		}
-		if planningModel(tc.client, settings) != got.planning {
-			t.Fatalf("%s: review and planning differ", tc.name)
 		}
 	}
 }

@@ -85,7 +85,7 @@ func TestSuggestedPersonaRoutingLive(t *testing.T) {
 		{"三田の二郎に並んだ。豚骨が濃かった", []string{"gourmet"}},
 		{"今夜は何を食べよう", []string{"gourmet"}},
 	}
-	model := store.NemotronSuper
+	model := store.NemotronSuperVL
 	client := llm.New(store.NebiusBaseURL, key)
 	for i, tc := range cases {
 		entry := timeline.Entry{ID: fmt.Sprintf("r%d", i), Kind: timeline.KindPost, Speaker: timeline.User, Text: tc.text, At: time.Now()}

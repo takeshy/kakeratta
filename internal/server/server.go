@@ -242,6 +242,8 @@ func (s *Server) client() (*llm.Client, store.Settings) {
 		settings.RouterModel = cmp.Or(profile.RouterModel, store.DecisionModel(provider))
 		settings.VisionModel = cmp.Or(profile.VisionModel, profile.MiddleModel)
 		client := llm.NewDirect(provider, store.DirectEndpoint(provider), profile.APIKey)
+		client.MiddleEffort = store.SlotEffort(profile.MiddleEffort, "medium")
+		client.LowEffort = store.SlotEffort(profile.LowEffort, "low")
 		client.Observe = s.observeUsage
 		return client, settings
 	}

@@ -390,7 +390,7 @@ func submitMemory(ctx context.Context, client *llm.Client, model, system, user s
 	messages := []llm.Message{{Role: "system", Content: system}, {Role: "user", Content: user}}
 	var last, lastProblems string
 	for attempt := 1; attempt <= maxKeeperAttempts; attempt++ {
-		reply, err := client.Complete(ctx, llm.Request{Purpose: "memory_update", Attempt: attempt, Model: model, Messages: messages, Tools: []llm.Tool{tool}, ToolChoice: "required"})
+		reply, err := client.Complete(ctx, llm.Request{Purpose: "memory_update", UseMiddleEffort: true, Attempt: attempt, Model: model, Messages: messages, Tools: []llm.Tool{tool}, ToolChoice: "required"})
 		if err != nil {
 			return keptMemory{}, attempt, err
 		}

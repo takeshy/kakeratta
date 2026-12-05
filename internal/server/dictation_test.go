@@ -3,12 +3,14 @@ package server
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/takeshy/kakeratta/internal/llm"
 	"github.com/takeshy/kakeratta/internal/store"
 	"github.com/takeshy/kakeratta/internal/timeline"
 )
@@ -114,5 +116,52 @@ func TestLegacySpeechSettingsUseBrowser(t *testing.T) {
 	}
 	if got := s.Settings().HighModel; got != store.NemotronUltra {
 		t.Fatalf("high = %q", got)
+	}
+}
+
+func TestOpenRouterDeepSeekUsesLowEffortOnlyForDictation(t *testing.T) {
+	s, ws := app(t)
+	settings := ws.ConfiguredSettings()
+	settings.OpenRouterMode, settings.OpenRouterAPIKey = true, "test"
+	settings.Speech.FormatBeforeSend = true
+	if err := ws.SaveSettings(settings); err != nil {
+		t.Fatal(err)
+	}
+	client, active := s.client()
+	if active.MiddleModel != "deepseek/deepseek-v4.1-flash-1017" || active.HighModel != "moonshotai/kimi-k3.1-pro" ||
+		active.LowModel != "deepseek/deepseek-v4.1-flash-1017" || active.RouterModel != "~typesafe/jev-latest" {
+		t.Fatal("unexpected OpenRouter defaults")
+	}
+	original := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = original })
+	calls := 0
+	http.DefaultTransport = pushTransport(func(r *http.Request) (*http.Response, error) {
+		var body struct {
+			Model     string
+			Reasoning map[string]any
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatal(err)
+		}
+		if r.URL.String() != store.OpenRouterBaseURL+"/chat/completions" || body.Model != active.MiddleModel {
+			t.Fatalf("unexpected request %s model %q", r.URL, body.Model)
+		}
+		if calls == 0 && (body.Reasoning["effort"] != "low" || body.Reasoning["enabled"] != nil) {
+			t.Fatalf("dictation reasoning = %v", body.Reasoning)
+		}
+		if calls == 1 && (body.Reasoning["enabled"] != true || body.Reasoning["effort"] != nil) {
+			t.Fatalf("ordinary reasoning = %v", body.Reasoning)
+		}
+		calls++
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"choices":[{"message":{"content":"{\"text\":\"整形済み\"}"}}]}`))}, nil
+	})
+	if got := s.formatDictation(t.Context(), "元の音声", true); got != "整形済み" {
+		t.Fatalf("formatted dictation = %q", got)
+	}
+	if _, err := client.Complete(t.Context(), llm.Request{Model: active.MiddleModel, Messages: []llm.Message{{Role: "user", Content: "test"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if calls != 2 {
+		t.Fatalf("expected two requests, got %d", calls)
 	}
 }

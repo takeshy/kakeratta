@@ -16,8 +16,7 @@ export function suggestedModels(provider, models, vision = false) {
       if (!choices.has(key)) choices.set(key, id);
     }
   }
-  const defaults = vision ? ["z-ai/glm-5.3-flash", "nvidia/nemotron-3.5-super-vl"] : [
-    "nvidia/nemotron-3.5-lightning", "nvidia/nemotron-3-super-120b-a12b", "nvidia/nemotron-3-ultra-550b-a55b",
-  ];
-  return [...(provider === "openrouter" ? defaults.filter(id => models.includes(id)) : []), ...choices.values()];
+  const defaults = vision ? ["z-ai/glm-5.3-flash", "nvidia/nemotron-3.5-super-vl"] : ["deepseek/deepseek-v4.1-flash-1017", "moonshotai/kimi-k3.1-pro"];
+  const preferred = provider === "openrouter" ? defaults.filter(id => models.includes(id)) : [];
+  return [...new Set([...preferred, ...choices.values()])];
 }

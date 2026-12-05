@@ -167,7 +167,7 @@ func proposePhase(ctx context.Context, client *llm.Client, model, phase, system,
 		}
 		rejectedBefore := rec.SentBack + rec.Stalls
 		invalidRead := false
-		reply, err := client.Complete(ctx, llm.Request{Purpose: "plan_" + phase, Attempt: retries + 1, Round: rec.Rounds + 1, Model: model, Messages: messages, Tools: offered, ToolChoice: "required"})
+		reply, err := client.Complete(ctx, llm.Request{Purpose: "plan_" + phase, UseMiddleEffort: true, Attempt: retries + 1, Round: rec.Rounds + 1, Model: model, Messages: messages, Tools: offered, ToolChoice: "required"})
 		if err != nil {
 			return Workflow{}, &rec, err
 		}

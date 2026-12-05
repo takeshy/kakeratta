@@ -21,6 +21,7 @@ import (
 type Native struct {
 	Provider   string
 	model, key string
+	effort     string
 	observe    func(llm.CallRecord)
 }
 
@@ -29,7 +30,7 @@ func NativeFor(settings store.Settings, observe func(llm.CallRecord)) *Native {
 	if settings.OpenRouterMode || !profile.NativeWebSearch || store.DirectEndpoint(settings.ChatProvider) == "" {
 		return nil
 	}
-	return &Native{Provider: settings.ChatProvider, model: strings.TrimSpace(profile.MiddleModel), key: strings.TrimSpace(profile.APIKey), observe: observe}
+	return &Native{Provider: settings.ChatProvider, model: strings.TrimSpace(profile.MiddleModel), effort: store.SlotEffort(profile.MiddleEffort, "medium"), key: strings.TrimSpace(profile.APIKey), observe: observe}
 }
 
 func (n *Native) Enabled() bool { return n != nil && n.key != "" && n.model != "" }
@@ -76,6 +77,9 @@ func (n *Native) OpenAISearch(ctx context.Context, query string) (GroundedAnswer
 		"instructions": "Search the web for this query. Give concise factual findings in the language of the query with citations to their sources.",
 		"tools":        []map[string]string{{"type": "web_search"}}, "tool_choice": "required", "max_tool_calls": 1,
 		"include": []string{"web_search_call.action.sources"},
+	}
+	if n.effort != "" {
+		body["reasoning"] = map[string]string{"effort": n.effort}
 	}
 	var response struct {
 		Status string
@@ -198,6 +202,14 @@ func (n *Native) GeminiSearch(ctx context.Context, query, language string) (Goog
 		"systemInstruction": map[string]any{"parts": []map[string]string{{"text": instruction}}},
 		"contents":          []map[string]any{{"role": "user", "parts": []map[string]string{{"text": query}}}},
 		"tools":             []map[string]any{{"googleSearch": map[string]any{}}},
+	}
+	if n.effort != "" {
+		thinking := map[string]any{"thinkingLevel": strings.ToUpper(n.effort)}
+		if strings.HasPrefix(n.model, "gemini-2.5-") {
+			budgets := map[string]int{"low": 1024, "medium": 8192, "high": 24576}
+			thinking = map[string]any{"thinkingBudget": budgets[n.effort]}
+		}
+		body["generationConfig"] = map[string]any{"thinkingConfig": thinking}
 	}
 	var response struct {
 		Candidates []struct {

@@ -6,11 +6,11 @@ NemoClaw / OpenShell での構成と検証結果は[統合・検証レポート]
 
 担当の1ターンのうち「文脈を読んで調べ、回答を書く」部分を、外部エージェント（Hermes）に任せられます。担当ごとに「考える役」を「内蔵モデル」か「外部エージェント」から選びます。
 
-外部エージェントにした担当が起きると、kakeratta は MCP 上に **ask**（計画の依頼）を出します。Hermes は ask を取得（claim）して文脈を受け取り、**回答**（`{text, sources}`）だけを提出します。kakeratta は回答を受け取ったあと、Superで予定を計画し、回答とあわせた **workflow** を組み立てます。コードで検査し、回答との整合をレビューしてから**担当として**実行し、回答を公開します。記憶は公開後にメモ係が更新します。Hermes が自分で投稿・メモの書き込み・状態の変更をすることはありません。回答の質のレビューもしません（kakeratta のモデルからは、Hermes が自分の道具で調べた内容が見えないためです）。
+外部エージェントにした担当が起きると、kakeratta は MCP 上に **ask**（計画の依頼）を出します。Hermes は ask を取得（claim）して文脈を受け取り、**回答**（`{text, sources}`）だけを提出します。kakeratta は回答を受け取ったあと、Super VLで予定を計画し、回答とあわせた **workflow** を組み立てます。コードで検査し、回答との整合をレビューしてから**担当として**実行し、回答を公開します。記憶は公開後にメモ係が更新します。Hermes が自分で投稿・メモの書き込み・状態の変更をすることはありません。回答の質のレビューもしません（kakeratta のモデルからは、Hermes が自分の道具で調べた内容が見えないためです）。
 
 Hermes が時間内に取得しない（既定3分）、または取得後に回答が受理されない（既定15分）場合は、内蔵モデルがそのターンを引き取ります（フォールスルー）。待ち時間は「設定 → 外部連携」の接続先ごとの「接続情報と待ち時間」で、エージェントごとに変えられます。同じ画面の「外部エージェントを使う」をOFFにすると、外部エージェントからのMCP接続を拒否し（403）、担当ごとの設定を残したまま全員が内蔵モデルで考えます。一方、取得待ち時間のあいだ接続がなく自動で応答なしになった場合は、接続を受け付け続け、次の接続で元に戻ります。Hermes 自体のインストールと設定は別途必要です。
 
-内蔵モデルへのフォールバックでは、調査は常にSuper、最終回答は通常Super、deep返信・AlwaysUltraならUltraです。内蔵調査のread schemaは各roundの検索残数と利用可能な道具に合わせて更新します。Hermes自身の調査loopと既存の `read_for_ask` インターフェースは維持し、内蔵schemaの変更はHermes自身の道具を制限しません。詳しくは[調査budgetの仕様](../system/personas.md#research-budgets-and-available-reads)を参照してください。
+Nebius の内蔵モデルへのフォールバックは Super VL を使い、明示的な deep 依頼の最終回答には Ultra を使います。内蔵調査のread schemaは各roundの検索残数と利用可能な道具に合わせて更新します。Hermes自身の調査loopと既存の `read_for_ask` インターフェースは維持し、内蔵schemaの変更はHermes自身の道具を制限しません。詳しくは[調査budgetの仕様](../system/personas.md#research-budgets-and-available-reads)を参照してください。
 
 ## 複数のエージェントを切り替える
 
@@ -155,7 +155,7 @@ list_asks → claim_ask → コンテキスト解釈 → read_for_ask・自前�
 
 #### 直接依頼ワーカーの設定
 
-ワーカーは専用の Hermes home（`~/.hermes/kakeratta/hermes-home`）で Ultra を動かします。この home は、処理のたびに `config.yaml` から作り直されます。モデル・プロバイダー・接続先・キーの参照は `kakeratta_worker` セクションがあればそこから、なければ `delegation` から取ります。親の `model`（Super）は使いません。接続先（`base_url`）は書いたとおりに使います。NemoClaw / OpenShell では、Token Factory を Provider v2 経由で直接指定してください。`https://inference.local/v1` にすると、OpenShell がモデルをゲートウェイのもの（Super）に置き換えます。追加の設定がなければ、エージェントの道具は読み取り専用です（Web 検索・取得、kakeratta の読み取り専用 MCP、ホーム配下のローカルファイルの読み取り。ドットファイルや秘密情報らしい名前は読めません）。
+ワーカーは専用の Hermes home（`~/.hermes/kakeratta/hermes-home`）で Ultra を動かします。この home は、処理のたびに `config.yaml` から作り直されます。モデル・プロバイダー・接続先・キーの参照は `kakeratta_worker` セクションがあればそこから、なければ `delegation` から取ります。親の `model`（Super VL）は使いません。接続先（`base_url`）は書いたとおりに使います。NemoClaw / OpenShell では、Token Factory を Provider v2 経由で直接指定してください。`https://inference.local/v1` にすると、OpenShell がモデルをゲートウェイのもの（Super VL）に置き換えます。追加の設定がなければ、エージェントの道具は読み取り専用です（Web 検索・取得、kakeratta の読み取り専用 MCP、ホーム配下のローカルファイルの読み取り。ドットファイルや秘密情報らしい名前は読めません）。
 
 ```yaml
 kakeratta_worker:            # 省略可。なければ delegation を使う

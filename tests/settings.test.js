@@ -364,6 +364,19 @@ test("direct providers load their own catalog, select a default and retain their
     await pick("Routerモデル", decision);
     assert.equal(saved.providerProfiles[id].routerModel, "");
     await pick("標準モデル", general);
+    for (const [label, initial, value, property] of [
+      ["標準モデルの推論強度", "medium", "high", "middleEffort"],
+      ["Lowモデルの推論強度", "low", "default", "lowEffort"],
+    ]) {
+      const control = field(label).querySelector("select");
+      assert.ok(control.children.some(option => option.value === initial && option.selected !== undefined));
+      control.value = value;
+      control.listeners.change();
+      await new Promise(setImmediate);
+      assert.equal(saved.providerProfiles[id][property], value);
+    }
+    assert.equal(saved.providerProfiles[id].middleModel, general);
+    assert.equal(saved.providerProfiles[id].lowModel, undefined);
     const search = field("画像解析モデル").querySelector("input");
     search.value = other;
     search.listeners.input();

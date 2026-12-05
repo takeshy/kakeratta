@@ -139,3 +139,25 @@ func TestGeminiToolContinuation(t *testing.T) {
 		t.Fatalf("continuation: %q %v", text, err)
 	}
 }
+
+func TestOpenRouterToolLoopKeepsReasoningWithItsModel(t *testing.T) {
+	const details = `[{"type":"reasoning.encrypted","data":"opaque","index":0}]`
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `{"choices":[{"message":{"reasoning_details":`+details+`,"tool_calls":[{"id":"c","function":{"name":"read","arguments":"{}"}}]}}]}`)
+	}))
+	defer server.Close()
+	client := NewOpenRouter(server.URL, "test")
+	const reader = "deepseek/deepseek-v4.1-flash-1017"
+	reply, err := client.Complete(t.Context(), Request{Model: reader, Tools: []Tool{{Name: "read"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, model := range []string{reader, "other/high"} {
+		req := Request{Model: model, Messages: []Message{reply.AssistantMessage(), {Role: "tool", CallID: "c", Content: "result"}}}
+		sent := client.chatBody(req)["messages"].([]any)[0].(map[string]any)
+		got, _ := json.Marshal(sent["reasoning_details"])
+		if (model == reader && string(got) != details) || (model != reader && sent["reasoning_details"] != nil) || sent["tool_calls"] == nil {
+			t.Fatalf("unexpected continuation for %s", model)
+		}
+	}
+}

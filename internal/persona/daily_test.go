@@ -15,7 +15,7 @@ import (
 	"github.com/takeshy/kakeratta/internal/timeline"
 )
 
-func TestNebiusDailyWorkUsesSuper(t *testing.T) {
+func TestNebiusDailyWorkUsesSuperVL(t *testing.T) {
 	r, s, f := setup(t, func(system, user string) string {
 		if strings.Contains(system, "定期チェックインで読む内部向けのまとめ") {
 			return "- 散歩した [walk]"
@@ -23,7 +23,7 @@ func TestNebiusDailyWorkUsesSuper(t *testing.T) {
 		return fmt.Sprintf(`{"steps":[{"type":"speak","text":"明日も散歩の準備を確認します。"},{"type":"write_schedule","at":%q,"note":"散歩の準備"}]}`, time.Now().Add(24*time.Hour).UTC().Format(time.RFC3339))
 	}, "routine")
 	settings := s.Settings()
-	settings.MiddleModel = store.NemotronSuper
+	settings.MiddleModel = store.NemotronSuperVL
 	settings.HighModel = store.NemotronUltra
 	if err := s.SaveSettings(settings); err != nil {
 		t.Fatal(err)
@@ -43,8 +43,8 @@ func TestNebiusDailyWorkUsesSuper(t *testing.T) {
 	seen := map[string]int{}
 	client.Observe = func(call llm.CallRecord) {
 		seen[call.Purpose]++
-		if call.Model != store.NemotronSuper {
-			t.Errorf("daily %s used %s, want Super", call.Purpose, call.Model)
+		if call.Model != store.NemotronSuperVL {
+			t.Errorf("daily %s used %s, want Super VL", call.Purpose, call.Model)
 		}
 	}
 	r.clientOf = func() (*llm.Client, store.Settings) { return client, s.Settings() }
@@ -55,7 +55,7 @@ func TestNebiusDailyWorkUsesSuper(t *testing.T) {
 	if err := s.WriteNote("routine", MemoPath, memoText(m, time.UTC)); err != nil {
 		t.Fatal(err)
 	}
-	// AlwaysUltra must not reintroduce VL into the daily run.
+	// AlwaysUltra uses the deeper research budget while the daily run stays on Super VL.
 	skill, _ := r.catalogue.Find(context.Background(), "routine")
 	skill.AlwaysUltra = true
 	raw, _ := json.Marshal(skill)

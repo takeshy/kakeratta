@@ -34,12 +34,12 @@ func TestNativeSearchFromPersonaToPrivateTimeline(t *testing.T) {
 		var result string
 		switch r.URL.String() {
 		case "https://api.openai.com/v1/responses":
-			if r.Header.Get("Authorization") != "Bearer openai-key" || !strings.Contains(body, `"type":"web_search"`) || !strings.Contains(body, `"tool_choice":"required"`) {
+			if r.Header.Get("Authorization") != "Bearer openai-key" || !strings.Contains(body, `"effort":"medium"`) || !strings.Contains(body, `"type":"web_search"`) || !strings.Contains(body, `"tool_choice":"required"`) {
 				t.Fatal("missing OpenAI search settings")
 			}
 			result = `{"status":"completed","output":[{"type":"web_search_call","status":"completed"},{"type":"message","content":[{"type":"output_text","text":"verified","annotations":[{"type":"url_citation","title":"space","url":"https://example.com/space"}]}]}]}`
 		case "https://generativelanguage.googleapis.com/v1beta/models/gemini-model:generateContent":
-			if r.Header.Get("x-goog-api-key") != "gemini-key" || !strings.Contains(body, `"googleSearch":{}`) {
+			if r.Header.Get("x-goog-api-key") != "gemini-key" || !strings.Contains(body, `"thinkingLevel":"MEDIUM"`) || !strings.Contains(body, `"googleSearch":{}`) {
 				t.Fatal("missing Google Search settings")
 			}
 			result = `{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"private grounded answer"}]},"groundingMetadata":{"groundingChunks":[{"web":{"title":"space","uri":"https://example.com/space"}}],"searchEntryPoint":{"renderedContent":"<div>search suggestions</div>"}}}]}`

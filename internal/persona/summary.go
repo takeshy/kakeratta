@@ -123,7 +123,7 @@ func (r *Runner) summarizeAt(ctx context.Context, now time.Time, client *llm.Cli
 	user += "\n記録（古い順）:\n" + record
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
-	reply, err := client.Complete(ctx, llm.Request{Purpose: "monthly_summary", Model: personaModel(settings), Temperature: 0.3, MaxTokens: summaryOutputTokens, Messages: []llm.Message{
+	reply, err := client.Complete(ctx, llm.Request{Purpose: "monthly_summary", UseMiddleEffort: true, Model: personaModel(settings), Temperature: 0.3, MaxTokens: summaryOutputTokens, Messages: []llm.Message{
 		{Role: "system", Content: summaryPrompt + backgroundLanguageRule(recordedLanguage(month))},
 		{Role: "user", Content: user},
 	}})

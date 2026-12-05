@@ -43,8 +43,8 @@ func TestDefaultPersonasAreActiveAndSavedChoicesArePreserved(t *testing.T) {
 func TestNebiusModelsAreShippedAndNotStored(t *testing.T) {
 	s := open(t)
 	settings := defaultSettings()
-	settings.LowModel, settings.MiddleModel, settings.HighModel = "old-low", NemotronSuperVL, ""
-	settings.VisionModel, settings.RouterModel = "old-vision", NemotronSuperVL
+	settings.LowModel, settings.MiddleModel, settings.HighModel = "old-low", LegacyNemotronSuper, ""
+	settings.VisionModel, settings.RouterModel = "old-vision", LegacyNemotronSuper
 	if err := s.SaveSettings(settings); err != nil {
 		t.Fatal(err)
 	}
@@ -61,8 +61,8 @@ func TestNebiusModelsAreShippedAndNotStored(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, got := range []Settings{s.ConfiguredSettings(), s.Settings()} {
-		if got.LowModel != NemotronLightning || got.MiddleModel != NemotronSuper || got.HighModel != NemotronUltra ||
-			got.VisionModel != NebiusVision || got.RouterModel != NemotronSuper {
+		if got.LowModel != NemotronLightning || got.MiddleModel != NemotronSuperVL || got.HighModel != NemotronUltra ||
+			got.VisionModel != NebiusVision || got.RouterModel != NemotronSuperVL {
 			t.Fatalf("Nebius models = %+v", got)
 		}
 	}
@@ -201,5 +201,33 @@ func TestOpenRouterDefaultAndSavedRouter(t *testing.T) {
 		if got != want {
 			t.Fatalf("saved %q: got %q, want %q", saved, got, want)
 		}
+	}
+}
+
+func TestSavedOpenRouterSuperMigratesBySlot(t *testing.T) {
+	s := open(t)
+	settings := s.ConfiguredSettings()
+	settings.BaseURL = "https://custom.example/v1"
+	settings.MiddleModel = LegacyNemotronSuper
+	settings.OpenRouterMiddleModel = LegacyNemotronSuper
+	settings.OpenRouterRouterModel = LegacyNemotronSuper
+	settings.OpenRouterHighModel = LegacyNemotronSuper + ":free"
+	settings.OpenRouterLowModel = "chosen/low"
+	settings.OpenRouterVisionModel = LegacyNemotronSuper
+	if err := s.SaveSettings(settings); err != nil {
+		t.Fatal(err)
+	}
+	got := s.Settings()
+	if got.OpenRouterMiddleModel != OpenRouterMiddle || got.OpenRouterRouterModel != OpenRouterRouter ||
+		got.OpenRouterVisionModel != OpenRouterVision || got.OpenRouterHighModel != "nvidia/nemotron-3.5-super-vl:free" ||
+		got.OpenRouterLowModel != "chosen/low" || got.MiddleModel != LegacyNemotronSuper {
+		t.Fatalf("migrated model settings = %+v", got)
+	}
+}
+
+func TestRetiredOpenRouterPresetUsesCurrentDefaults(t *testing.T) {
+	got := normaliseConfiguredSettings(Settings{OpenRouterMiddleModel: LegacyNemotronSuper, OpenRouterHighModel: "nvidia/nemotron-3-ultra-550b-a55b", OpenRouterLowModel: "nvidia/nemotron-3.5-lightning", OpenRouterRouterModel: "my/router"})
+	if got.OpenRouterMiddleModel != OpenRouterMiddle || got.OpenRouterHighModel != OpenRouterHigh || got.OpenRouterLowModel != OpenRouterLow || got.OpenRouterRouterModel != "my/router" {
+		t.Fatal("legacy preset did not move to the current text models")
 	}
 }

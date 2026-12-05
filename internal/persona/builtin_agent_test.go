@@ -77,15 +77,30 @@ func TestBuiltinDirectDeliverySearchesTimelineAfterSettingsChange(t *testing.T) 
 func TestBuiltinAgentModels(t *testing.T) {
 	for _, tc := range []struct {
 		text, model, slot string
+		openRouter        bool
 	}{
-		{"@ai 最近いつ横浜から離れたっけ？", store.NemotronSuperVL, "super"},
-		{"@ai 詳しく教えて", store.NemotronUltra, "ultra"},
-		{"@ai explain in detail", store.NemotronUltra, "ultra"},
+		{"@ai 最近いつ横浜から離れたっけ？", store.NemotronSuperVL, "super", false},
+		{"@ai 詳しく教えて", store.NemotronUltra, "ultra", false},
+		{"@ai OpenRouterで調べて", "custom-middle", "super", true},
+		{"@ai OpenRouterで詳しく調べて", store.OpenRouterHigh, "ultra", true},
+		{"@ai explain in detail", store.NemotronUltra, "ultra", false},
 	} {
 		t.Run(tc.text, func(t *testing.T) {
 			r, s, stub := setup(t, func(string, string) string {
 				return `{"action":"speak","text":"確認しました"}`
 			})
+			settings := s.Settings()
+			settings.OpenRouterMode = tc.openRouter
+			settings.MiddleModel = "custom-middle"
+			if tc.openRouter {
+				settings.HighModel = store.OpenRouterHigh
+				if tc.slot == "ultra" {
+					settings.MiddleModel = store.OpenRouterMiddle
+				}
+			}
+			if err := s.SaveSettings(settings); err != nil {
+				t.Fatal(err)
+			}
 			entry := post(t, s, tc.text)
 			r.react(entry.ID)
 			answers := entriesBy(s, timeline.Agent)
@@ -93,10 +108,14 @@ func TestBuiltinAgentModels(t *testing.T) {
 			if tc.slot == "ultra" {
 				wantCalls = 2
 			}
-			if len(stub.models) != wantCalls || stub.models[0] != store.NemotronSuperVL || stub.models[len(stub.models)-1] != tc.model || len(answers) != 1 || answers[0].Model != tc.slot {
+			reader := store.NemotronSuperVL
+			if tc.openRouter {
+				reader = settings.MiddleModel
+			}
+			if len(stub.models) != wantCalls || stub.models[0] != reader || stub.models[len(stub.models)-1] != tc.model || len(answers) != 1 || answers[0].Model != tc.slot {
 				t.Fatalf("models=%v answers=%+v; want model=%s slot=%s", stub.models, answers, tc.model, tc.slot)
 			}
-			if s.Settings().MiddleModel == store.NemotronSuperVL {
+			if s.Settings().MiddleModel != settings.MiddleModel {
 				t.Fatal("direct-agent model choice changed the workspace settings")
 			}
 		})

@@ -159,7 +159,7 @@ func TestRouteProductionComparison(t *testing.T) {
 		}{
 			{"nebius", store.NebiusBaseURL, os.Getenv("KAKERATTA_ROUTE_KEY_FILE"), store.NemotronLightning, .06, .24, true},
 			{"nebius", store.NebiusBaseURL, os.Getenv("KAKERATTA_ROUTE_KEY_FILE"), store.NemotronNano, .06, .24, true},
-			{"nebius", store.NebiusBaseURL, os.Getenv("KAKERATTA_ROUTE_KEY_FILE"), store.NemotronSuper, .30, .90, false},
+			{"nebius", store.NebiusBaseURL, os.Getenv("KAKERATTA_ROUTE_KEY_FILE"), store.NemotronSuperVL, .30, .90, false},
 			{"nebius", store.NebiusBaseURL, os.Getenv("KAKERATTA_ROUTE_KEY_FILE"), store.NemotronUltra, 1, 3, false},
 			{"openrouter-decisions", store.OpenRouterBaseURL, os.Getenv("KAKERATTA_ROUTE_OPENROUTER_KEY_FILE"), "~typesafe/jev-latest", .042, 0, false},
 			{"openrouter-chat", store.OpenRouterBaseURL, os.Getenv("KAKERATTA_ROUTE_OPENROUTER_KEY_FILE"), "~openai/gpt-luna-latest", .20, 1.20, false},
@@ -255,7 +255,7 @@ func TestRouteProductionComparison(t *testing.T) {
 		}
 	}
 	t.Logf("AGREEMENT %d/%d (agreement is not ground-truth accuracy)", agreement, len(results))
-	for _, model := range []string{store.NemotronLightning, store.NemotronNano, store.NemotronSuper, store.NemotronUltra, "~typesafe/jev-latest", "~openai/gpt-luna-latest", "~openai/gpt-luna-latest#thinking-off"} {
+	for _, model := range []string{store.NemotronLightning, store.NemotronNano, store.NemotronSuperVL, store.NemotronUltra, "~typesafe/jev-latest", "~openai/gpt-luna-latest", "~openai/gpt-luna-latest#thinking-off"} {
 		var input, output int
 		var usd, seconds float64
 		for _, row := range results {

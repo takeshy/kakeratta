@@ -26,6 +26,8 @@ type Client struct {
 	HTTP           *http.Client
 	OpenRouter     bool
 	directProvider string
+	MiddleEffort   string // Direct provider effort for middle-slot requests.
+	LowEffort      string
 	Observe        func(CallRecord)
 }
 
@@ -66,16 +68,18 @@ type Message struct {
 }
 
 type Request struct {
-	Purpose     string    `json:"-"`
-	Attempt     int       `json:"-"`
-	Round       int       `json:"-"`
-	Model       string    `json:"model"`
-	Messages    []Message `json:"messages"`
-	Temperature float64   `json:"temperature"`
-	MaxTokens   int       `json:"-"`
-	Thinking    *bool     `json:"-"`
-	Exacto      bool      `json:"-"`
-	JSON        bool      `json:"-"`
+	Purpose         string    `json:"-"`
+	Attempt         int       `json:"-"`
+	Round           int       `json:"-"`
+	Model           string    `json:"model"`
+	Messages        []Message `json:"messages"`
+	Temperature     float64   `json:"temperature"`
+	MaxTokens       int       `json:"-"`
+	UseMiddleEffort bool      `json:"-"`
+	ReasoningEffort string    `json:"-"` // Takes precedence over Thinking on OpenRouter.
+	Thinking        *bool     `json:"-"`
+	Exacto          bool      `json:"-"`
+	JSON            bool      `json:"-"`
 	// Tools are the functions the model may call. With ToolChoice "required" it
 	// must call one, which is the whole reason for using them here: a model that
 	// answers in prose when it was meant to act is the failure this removes.
@@ -202,7 +206,15 @@ func (c *Client) chatBody(request Request) map[string]any {
 			})
 			continue
 		}
-		messages = append(messages, wire(message))
+		out := wire(message)
+		if previous := message.continuation; c.OpenRouter && previous != nil && previous.model == request.Model {
+			if len(previous.reasoningDetails) > 0 {
+				out["reasoning_details"] = previous.reasoningDetails
+			} else if previous.reasoning != "" {
+				out["reasoning"] = previous.reasoning
+			}
+		}
+		messages = append(messages, out)
 	}
 	body := map[string]any{
 		"model":       request.Model,
@@ -212,14 +224,17 @@ func (c *Client) chatBody(request Request) map[string]any {
 	if request.MaxTokens > 0 {
 		body["max_tokens"] = request.MaxTokens
 	}
-	if c.OpenRouter {
-		// OpenRouter's text slots reason by default; low explicitly overrides
-		// this to false. This avoids relying on each model alias's own default.
+	if c.OpenRouter && request.ReasoningEffort != "" {
+		body["reasoning"] = map[string]string{"effort": request.ReasoningEffort}
+	} else if c.OpenRouter {
+		// Enable reasoning by default unless the caller explicitly disables it.
 		enabled := true
 		if request.Thinking != nil {
 			enabled = *request.Thinking
 		}
 		body["reasoning"] = map[string]any{"enabled": enabled}
+	} else if c.directProvider == "gemini" && request.ReasoningEffort != "" {
+		body["reasoning_effort"] = request.ReasoningEffort
 	} else if c.directProvider == "" && request.Thinking != nil {
 		body["chat_template_kwargs"] = map[string]any{"enable_thinking": *request.Thinking}
 	}
@@ -253,6 +268,9 @@ func (c *Client) chatBody(request Request) map[string]any {
 func (c *Client) Complete(ctx context.Context, request Request) (Reply, error) {
 	if c == nil || c.BaseURL == "" || request.Model == "" || ((c.directProvider != "" || c.OpenRouter) && c.APIKey == "") {
 		return Reply{}, ErrNotConfigured
+	}
+	if request.UseMiddleEffort {
+		request.ReasoningEffort = c.MiddleEffort
 	}
 	path := "/chat/completions"
 	var body map[string]any
@@ -330,8 +348,10 @@ func (c *Client) Complete(ctx context.Context, request Request) (Reply, error) {
 		Choices []struct {
 			FinishReason string `json:"finish_reason"`
 			Message      struct {
-				Content   string `json:"content"`
-				ToolCalls []struct {
+				Content          string            `json:"content"`
+				ReasoningDetails []json.RawMessage `json:"reasoning_details"`
+				Reasoning        string            `json:"reasoning"`
+				ToolCalls        []struct {
 					ID           string          `json:"id"`
 					ExtraContent json.RawMessage `json:"extra_content"`
 					Function     struct {
@@ -360,6 +380,9 @@ func (c *Client) Complete(ctx context.Context, request Request) (Reply, error) {
 	message := parsed.Choices[0].Message
 	record.FinishReason = parsed.Choices[0].FinishReason
 	reply := Reply{Content: message.Content, Usage: record.Usage, FinishReason: record.FinishReason}
+	if c.OpenRouter && (len(message.ReasoningDetails) > 0 || message.Reasoning != "") {
+		reply.continuation = &responseContinuation{model: request.Model, reasoningDetails: message.ReasoningDetails, reasoning: message.Reasoning}
+	}
 	for _, call := range message.ToolCalls {
 		var extra json.RawMessage
 		if c.directProvider == "gemini" {

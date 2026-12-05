@@ -92,3 +92,67 @@ func TestDirectProviderSettingsAndRequests(t *testing.T) {
 		t.Fatal("provider switch lost saved configuration")
 	}
 }
+
+func TestDirectProviderEffortsOnSharedModel(t *testing.T) {
+	for _, provider := range []string{"openai", "gemini"} {
+		t.Run(provider, func(t *testing.T) {
+			s, ws := app(t)
+			settings := ws.ConfiguredSettings()
+			settings.ChatProvider, settings.Speech.FormatBeforeSend = provider, true
+			profile := store.InferenceProfile{APIKey: "test", MiddleModel: "shared-model"}
+			settings.ProviderProfiles = map[string]store.InferenceProfile{provider: profile}
+			original := http.DefaultTransport
+			t.Cleanup(func() { http.DefaultTransport = original })
+			var expected string
+			http.DefaultTransport = pushTransport(func(req *http.Request) (*http.Response, error) {
+				var body struct {
+					Model     string
+					Reasoning *struct{ Effort string }
+					Effort    *string `json:"reasoning_effort"`
+				}
+				if err := json.NewDecoder(req.Body).Decode(&body); err != nil || body.Model != profile.MiddleModel {
+					t.Fatalf("unexpected request model %q (%v)", body.Model, err)
+				}
+				effort := body.Effort
+				response := `{"choices":[{"message":{"content":"{\"text\":\"formatted\"}"}}]}`
+				if provider == "openai" {
+					if effort != nil {
+						t.Fatal("unexpected Chat Completions effort on Responses")
+					}
+					if body.Reasoning != nil {
+						effort = &body.Reasoning.Effort
+					}
+					response = `{"status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":"{\"text\":\"formatted\"}"}]}]}`
+				} else if body.Reasoning != nil {
+					t.Fatal("unexpected Responses effort on Gemini")
+				}
+				if (effort == nil && expected != "") || (effort != nil && *effort != expected) {
+					t.Fatalf("wrong %s effort, expected %q", provider, expected)
+				}
+				return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(response))}, nil
+			})
+			for _, tc := range []struct{ middle, low, wantMiddle, wantLow string }{
+				{"", "", "medium", "low"}, {"low", "high", "low", "high"}, {"default", "default", "", ""},
+			} {
+				profile.MiddleEffort, profile.LowEffort = tc.middle, tc.low
+				settings.ProviderProfiles[provider] = profile
+				if err := ws.SaveSettings(settings); err != nil {
+					t.Fatal(err)
+				}
+				client, effective := s.client()
+				expected = tc.wantLow
+				if got := s.formatDictation(t.Context(), "raw", true); got != "formatted" {
+					t.Fatalf("dictation = %q", got)
+				}
+				expected = tc.wantMiddle
+				if _, err := client.Complete(t.Context(), llm.Request{Model: effective.MiddleModel, UseMiddleEffort: true}); err != nil {
+					t.Fatal(err)
+				}
+				expected = ""
+				if _, err := client.Complete(t.Context(), llm.Request{Model: effective.HighModel}); err != nil {
+					t.Fatal(err)
+				}
+			}
+		})
+	}
+}

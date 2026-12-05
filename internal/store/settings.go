@@ -23,21 +23,17 @@ const (
 	NebiusBaseURL     = "https://api.tokenfactory.nebius.com/v1"
 	OpenRouterBaseURL = "https://openrouter.ai/api/v1"
 
-	// Lightning judges replies, Super answers, Ultra answers a reply asking for
-	// more. These are only where it starts; any OpenAI-compatible name fits.
-	NemotronLightning = "nvidia/Nemotron-3_5-Lightning"
-	NemotronNano      = "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B"
-	NemotronSuper     = "nvidia/nemotron-3-super-120b-a12b"
-	// NemotronSuperVL reasons far longer than Super. On Nebius it takes the
-	// jobs that pay for that; the persona package says which.
-	NemotronSuperVL  = "nvidia/Nemotron-3.5-Super-VL"
-	NemotronUltra    = "nvidia/Nemotron-3-Ultra-550b-a55b"
-	NebiusVision     = "zai-org/GLM-5.3-Flash"
-	OpenRouterRouter = "~typesafe/jev-latest"
-	OpenRouterHigh   = "nvidia/nemotron-3-ultra-550b-a55b"
-	OpenRouterMiddle = "nvidia/nemotron-3-super-120b-a12b"
-	OpenRouterLow    = "nvidia/nemotron-3.5-lightning"
-	OpenRouterVision = "z-ai/glm-5.3-flash"
+	NemotronLightning   = "nvidia/Nemotron-3_5-Lightning"
+	NemotronNano        = "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B"
+	LegacyNemotronSuper = "nvidia/nemotron-3-super-120b-a12b"
+	NemotronSuperVL     = "nvidia/Nemotron-3.5-Super-VL"
+	NemotronUltra       = "nvidia/Nemotron-3-Ultra-550b-a55b"
+	NebiusVision        = "zai-org/GLM-5.3-Flash"
+	OpenRouterRouter    = "~typesafe/jev-latest"
+	OpenRouterHigh      = "moonshotai/kimi-k3.1-pro"
+	OpenRouterMiddle    = "deepseek/deepseek-v4.1-flash-1017"
+	OpenRouterLow       = OpenRouterMiddle
+	OpenRouterVision    = "z-ai/glm-5.3-flash"
 )
 
 // Profile holds display preferences independently of authentication.
@@ -51,6 +47,8 @@ type Profile struct {
 // Empty overrides use MiddleModel, except for providers with a native Decisions router.
 // The original provider remains available for embeddings.
 type InferenceProfile struct {
+	MiddleEffort    string `json:"middleEffort,omitempty"`
+	LowEffort       string `json:"lowEffort,omitempty"`
 	NativeWebSearch bool   `json:"nativeWebSearch,omitempty"`
 	APIKey          string `json:"apiKey"`
 	MiddleModel     string `json:"middleModel"`
@@ -58,6 +56,18 @@ type InferenceProfile struct {
 	HighModel       string `json:"highModel"`
 	LowModel        string `json:"lowModel"`
 	VisionModel     string `json:"visionModel"`
+}
+
+// SlotEffort resolves a saved effort for a direct provider. "default" leaves it to the model.
+func SlotEffort(saved, initial string) string {
+	switch saved {
+	case "default":
+		return ""
+	case "low", "medium", "high":
+		return saved
+	default:
+		return initial
+	}
 }
 
 const (
@@ -98,9 +108,8 @@ type Settings struct {
 	BaseURL          string                      `json:"baseUrl"`
 	APIKey           string                      `json:"apiKey"`
 
-	// Three sizes. Every persona answers on the middle one (Super). The low one
-	// (Lightning) only judges whether a reply to an answer asks for a better or
-	// deeper one, and such a reply is answered on the high one (Ultra).
+	// Middle handles ordinary answers, high handles explicit deep requests,
+	// and low handles optional dictation polishing.
 	//
 	// An empty high tier uses Nemotron Ultra on Token Factory. Other endpoints
 	// retain the fallback to the tier below.
@@ -246,10 +255,10 @@ func defaultSettings() Settings {
 		Provider:              ProviderNebius,
 		BaseURL:               NebiusBaseURL,
 		LowModel:              NemotronLightning,
-		MiddleModel:           NemotronSuper,
+		MiddleModel:           NemotronSuperVL,
 		HighModel:             NemotronUltra,
 		VisionModel:           NebiusVision,
-		RouterModel:           NemotronSuper,
+		RouterModel:           NemotronSuperVL,
 		OpenRouterRouterModel: OpenRouterRouter,
 		OpenRouterHighModel:   OpenRouterHigh,
 		OpenRouterMiddleModel: OpenRouterMiddle,
@@ -308,23 +317,19 @@ func normaliseConfiguredSettings(settings Settings) Settings {
 		settings.JevEnabled = false
 	}
 	if strings.TrimSpace(settings.RouterModel) == "" {
-		settings.RouterModel = NemotronSuper
+		settings.RouterModel = NemotronSuperVL
 	}
-	if strings.TrimSpace(settings.OpenRouterRouterModel) == "" {
-		settings.OpenRouterRouterModel = OpenRouterRouter
+	// Older workspaces saved the entire shipped preset, even when only an unrelated setting changed.
+	if settings.OpenRouterMiddleModel == LegacyNemotronSuper &&
+		settings.OpenRouterHighModel == "nvidia/nemotron-3-ultra-550b-a55b" &&
+		settings.OpenRouterLowModel == "nvidia/nemotron-3.5-lightning" {
+		settings.OpenRouterHighModel, settings.OpenRouterLowModel = OpenRouterHigh, OpenRouterLow
 	}
-	if strings.TrimSpace(settings.OpenRouterHighModel) == "" {
-		settings.OpenRouterHighModel = OpenRouterHigh
-	}
-	if strings.TrimSpace(settings.OpenRouterMiddleModel) == "" {
-		settings.OpenRouterMiddleModel = OpenRouterMiddle
-	}
-	if strings.TrimSpace(settings.OpenRouterLowModel) == "" {
-		settings.OpenRouterLowModel = OpenRouterLow
-	}
-	if strings.TrimSpace(settings.OpenRouterVisionModel) == "" {
-		settings.OpenRouterVisionModel = OpenRouterVision
-	}
+	settings.OpenRouterRouterModel = openRouterModel(settings.OpenRouterRouterModel, OpenRouterRouter)
+	settings.OpenRouterHighModel = openRouterModel(settings.OpenRouterHighModel, OpenRouterHigh)
+	settings.OpenRouterMiddleModel = openRouterModel(settings.OpenRouterMiddleModel, OpenRouterMiddle)
+	settings.OpenRouterLowModel = openRouterModel(settings.OpenRouterLowModel, OpenRouterLow)
+	settings.OpenRouterVisionModel = openRouterModel(settings.OpenRouterVisionModel, OpenRouterVision)
 	settings.Speech.Provider = "browser"
 	settings.ExternalAgent.ClaimMinutes = WaitMinutesOr(settings.ExternalAgent.ClaimMinutes, DefaultClaimMinutes)
 	settings.ExternalAgent.PlanMinutes = WaitMinutesOr(settings.ExternalAgent.PlanMinutes, DefaultPlanMinutes)
@@ -358,9 +363,26 @@ func normaliseConfiguredSettings(settings Settings) Settings {
 	return settings
 }
 
+// Existing workspaces can have the retired Super ID in any OpenRouter slot.
+func openRouterModel(saved, fallback string) string {
+	id := strings.TrimSpace(saved)
+	if id == "" {
+		return fallback
+	}
+	base, _, _ := strings.Cut(id, ":")
+	if strings.EqualFold(base, LegacyNemotronSuper) {
+		if base == id {
+			return fallback
+		}
+		// Keep explicit variants such as :free on the successor Nemotron model.
+		return "nvidia/nemotron-3.5-super-vl" + id[len(base):]
+	}
+	return saved
+}
+
 func nebiusModels(settings Settings) Settings {
-	settings.LowModel, settings.MiddleModel, settings.HighModel = NemotronLightning, NemotronSuper, NemotronUltra
-	settings.VisionModel, settings.RouterModel = NebiusVision, NemotronSuper
+	settings.LowModel, settings.MiddleModel, settings.HighModel = NemotronLightning, NemotronSuperVL, NemotronUltra
+	settings.VisionModel, settings.RouterModel = NebiusVision, NemotronSuperVL
 	return settings
 }
 

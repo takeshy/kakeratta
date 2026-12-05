@@ -348,7 +348,7 @@ highがなければpass。submit_reviewで提出する。`
 func (r *Runner) review(ctx context.Context, client *llm.Client, settings store.Settings, skill Skill, thread []timeline.Entry, trigger timeline.Entry,
 	answer Answer, plan Workflow, known string, names map[string]string, here *time.Location) (*Review, error) {
 
-	model := checkInModel(ctx, reviewModel(client, settings))
+	model := personaModel(settings)
 	encoded, _ := json.MarshalIndent(struct {
 		Schedules []ScheduleOperation `json:"schedules"`
 	}{plan.Schedules}, "", "  ")
@@ -376,7 +376,7 @@ func (r *Runner) review(ctx context.Context, client *llm.Client, settings store.
 	messages := []llm.Message{{Role: "system", Content: system}, {Role: "user", Content: user}}
 	for attempt := 0; attempt < 3; attempt++ {
 		reply, err := client.Complete(ctx, llm.Request{
-			Purpose: "review", Attempt: attempt + 1, Model: model, Tools: []llm.Tool{reviewTool}, ToolChoice: "required", Messages: messages,
+			Purpose: "review", UseMiddleEffort: true, Attempt: attempt + 1, Model: model, Tools: []llm.Tool{reviewTool}, ToolChoice: "required", Messages: messages,
 		})
 		if err != nil {
 			return nil, err
@@ -409,15 +409,9 @@ func (r *Runner) review(ctx context.Context, client *llm.Client, settings store.
 	return nil, fmt.Errorf("確認結果を3回読めませんでした")
 }
 
-// reviewModel checks plans for inconsistent schedules, on the model that
-// planned them, even when a persona answers on Ultra.
-func reviewModel(client *llm.Client, settings store.Settings) string {
-	return planningModel(client, settings)
-}
-
 // routingModel evaluates all persona conditions in one request.
 func routingModel() string {
-	return store.NemotronSuper
+	return store.NemotronSuperVL
 }
 
 // readAll does what a persona asked to look at. Nothing here writes, so there

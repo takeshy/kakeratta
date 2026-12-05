@@ -161,13 +161,12 @@ The default model configuration is:
 | Model | Role |
 | --- | --- |
 | **Nemotron 3.5 Lightning** | Optional dictation polishing |
-| **Nemotron 3 Super 120B A12B** | Persona routing, reads and ordinary answers, the note keeper, daily and monthly check-ins, the daily memory pass, and the day's and month's summaries |
-| **Nemotron 3.5 Super VL 120B A12B** | Research for deep requests and Always think deeply, schedule planning and workflow checks, and answers for personas with Always think deeply enabled outside check-ins |
+| **Nemotron 3.5 Super VL 120B A12B** | Persona routing, research, ordinary and Always think deeply answers, schedule planning and review, notes, check-ins, and daily and monthly summaries |
 | **Nemotron 3 Ultra 550B A55B** | Answers for deep requests (such as "in detail") |
 | **GLM-5.3-Flash** | Reading attached screenshots and photos, once per post |
 | **Qwen3-Embedding-8B** | Embeddings for meaning search over past fragments |
 
-Measured in production, the first two single-persona posts after this assignment
+In an earlier production measurement using Nemotron 3 Super, two single-persona posts
 cost **$0.0028 and $0.0037** each (about ¥0.44–0.58), including routing, answering
 and memory, and finished in six to seven seconds: roughly 60–70% less than the
 earlier $0.009 per post.
@@ -215,7 +214,7 @@ Together, these made Tavily a practical choice for giving AI personas access to
 up-to-date information while keeping usage under control.
 
 Settings also supports OpenRouter, OpenAI and Gemini. OpenAI and Gemini can use their built-in Web search in place of Tavily. The default
-Router is Jev on OpenRouter and native Decisions on OpenAI and Gemini. You can choose a different Router model
+Router is Jev on OpenRouter and native Decisions on OpenAI and Gemini. OpenAI and Gemini can use the same model for Middle and Low with separate reasoning efforts, initially medium and low respectively. OpenRouter defaults to DeepSeek V4.1 Flash 1017 for Middle and Low (low reasoning effort for dictation) and Kimi K3.1 Pro for High. You can choose a different Router model
 for each provider. Models are chosen by task to benefit
 from smaller models' lower cost and faster responses, using stronger models
 where deeper reasoning is needed. Each persona has its own memory and

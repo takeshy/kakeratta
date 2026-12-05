@@ -224,6 +224,9 @@ export function createSettings({ speaker, onSettings, onMCPChange, closeAccount 
     ].map(([label, slot]) => modelPicker(label, profile[slot], directCatalogs.get(provider) || [],
       value => save({ [slot]: value }), slot === "routerModel" && decisions ? `Decisions API (${decisions})` :
         slot === "middleModel" ? "モデルを選択" : "標準モデルを使う"));
+    const efforts = [["low", "low"], ["medium", "medium"], ["high", "high"], ["default", "モデルの既定値"]];
+    const middleEffort = select("標準モデルの推論強度", profile.middleEffort || "medium", efforts, value => save({ middleEffort: value }));
+    const lowEffort = select("Lowモデルの推論強度", profile.lowEffort || "low", efforts, value => save({ lowEffort: value }));
     const saveKey = () => save({ apiKey: key.querySelector("input").value.trim() });
     const load = connectionCheck(saveKey, {
       label: "モデル一覧を取得", success: "モデル一覧を取得しました",
@@ -238,7 +241,7 @@ export function createSettings({ speaker, onSettings, onMCPChange, closeAccount 
       label: "標準モデルの接続確認", fetchModels: () => api.checkModel(provider),
     });
     into.append(key, load, el("p", { class: "hint", label: "標準モデルにはツール呼び出し対応のモデルを選んでください。画像解析には画像入力が必要です。" }),
-      pickers[0], check, ...pickers.slice(1));
+      pickers[0], middleEffort, check, pickers[1], pickers[2], pickers[3], lowEffort, pickers[4]);
   }
 
   function drawAI() {

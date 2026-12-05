@@ -228,7 +228,8 @@ type answerReads struct {
 	// model reads when it differs from the answer model: it gathers the
 	// evidence and calls finish_read, then the answer model only submits.
 	// Deep turns read on Super and answer on Ultra this way.
-	model string
+	model        string
+	middleAnswer bool
 }
 
 var finishReadTool = llm.Tool{
@@ -291,6 +292,7 @@ func composeAnswer(ctx context.Context, client *llm.Client, model string, messag
 			}
 		}
 		request := llm.Request{Purpose: purpose, Attempt: retries + 1, Round: round, Model: callModel, Messages: messages, Tools: tools, ToolChoice: "required"}
+		request.UseMiddleEffort = reading || (len(reads) > 0 && reads[0].middleAnswer)
 		if purpose == "answer" {
 			request.MaxTokens = maxAnswerTokens
 		}

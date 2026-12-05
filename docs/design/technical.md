@@ -182,7 +182,7 @@ When a reply says “summarize this” or “diagram this answer”, the replied
 entry is its subject, including when `@` selects a different persona; an
 explicitly chosen original post or whole thread takes precedence.
 
-The current default router is **Nemotron 3 Super through Nebius Token Factory**.
+The current default router is **Nemotron 3.5 Super VL through Nebius Token Factory**.
 
 Advanced settings offer **Use OpenRouter**, with separate Router, High, Middle,
 and Low model choices. Selecting **Jev** (`~typesafe/jev-latest`) in the Router
@@ -252,7 +252,7 @@ changed.
 
 ## Who answers, and on which model
 
-**Selected personas run in parallel, normally on Nemotron 3 Super.** Each takes
+**Selected personas run in parallel, normally on Nemotron 3.5 Super VL.** Each takes
 one turn. On the timeline, only the user's own posts and replies wake anyone;
 a persona's remark never wakes another persona, so the timeline cannot fill
 with AI-to-AI conversation. (Check-ins and schedules wake a persona on their
@@ -267,7 +267,7 @@ turn deep; a complex request without such a phrase stays ordinary. There is no
 model-based depth judgment and no research plan. Ordinary turns may read 10
 times with 2 Web searches; deep and AlwaysUltra turns 20 times with 4.
 
-**Ordinary turns read and answer in one loop on Super.** The answer model is
+**Ordinary turns read and answer in one loop on Super VL.** The answer model is
 offered `submit_answer` from the first request, alongside the available
 `read`. When the thread and memory are enough, a spoken or silent answer is a
 single call; otherwise it reads and then answers in the same loop.
@@ -300,7 +300,7 @@ post / reply
  ↓ direct recipient selection, or ordinary routing
 selected recipients run in parallel
  ↓ depth from explicit phrases in the post (no model call)
- ↓ ordinary: Super reads and submits the answer in one loop
+ ↓ ordinary: Super VL reads and submits the answer in one loop
  ↓ deep: Super VL reads → finish_read → Ultra submits the answer
  ↓ alwaysUltra: Super VL reads and submits the answer in one loop
    (a persona without lookup tools reads and answers on the answer model)
@@ -377,7 +377,7 @@ See [persona execution](../system/personas.md#from-research-to-answer-publicatio
 
 Built-in research uses up to 10 read calls and 2 Web searches normally, or 20 reads and 4 Web searches for deep requests and AlwaysUltra. At each round, the host rebuilds the read schema and current instruction from the execution budget. It reports the remaining Web searches, highlights the last slot, and removes `web_search` from the permitted tool enum and usage instructions at zero. Each step is budget-checked, including several searches in one read or several read calls in one reply.
 
-Zero Web searches does not stop research: available timeline, memory, and other reads can continue, and `submit_answer` (or, while a deep turn reads on Super, `finish_read`) remains offered. At the read ceiling the host withdraws `read` and asks for the answer. Unknown, undeclared, unconfigured, and otherwise unavailable reads are filtered out. Memoryless personas receive no `records` branch or instructions; `entries` preserves direct post reads by known IDs. The host replaces the live instruction each round and keeps all tool results for the answer. External-agent interfaces and phase budgets remain separate.
+Zero Web searches does not stop research: available timeline, memory, and other reads can continue, and `submit_answer` (or, while a deep turn reads on Super VL, `finish_read`) remains offered. At the read ceiling the host withdraws `read` and asks for the answer. Unknown, undeclared, unconfigured, and otherwise unavailable reads are filtered out. Memoryless personas receive no `records` branch or instructions; `entries` preserves direct post reads by known IDs. The host replaces the live instruction each round and keeps all tool results for the answer. External-agent interfaces and phase budgets remain separate.
 
 See [Research budgets and available reads](../system/personas.md#research-budgets-and-available-reads) for execution details and tests. The [production usage report](../reports/production-model-usage-2026-10-05.md) records an earlier Ultra research loop; it describes that implementation, not the current one.
 
@@ -405,7 +405,7 @@ thread is included in full.
    search or a place lookup. Only read-only tools run here; an MCP tool
    is offered to a persona only when its server marks it `readOnlyHint`. Reading
    writes nothing, so the app just does it and hands the results back.
-2. **Answer.** Ordinary turns read and answer in the same loop on Super; a
+2. **Answer.** Ordinary turns read and answer in the same loop on Super VL; a
    deep turn of a persona with lookup tools reads on Super VL and hands its reads,
    with the whole conversation and tool results, to Ultra, which is offered
    only `submit_answer`. The persona hands in `{text, sources, unrelated,
@@ -460,7 +460,7 @@ in and how many submissions it took.
 ### The note keeper
 
 `internal/persona/notekeeper.go`. After the remark is published, the persona
-keeps what the turn should leave behind, on the middle model (Super by default,
+keeps what the turn should leave behind, on the middle model (Super VL by default,
 even when a larger model composes the answer), in its own voice. It runs for a fragment of the user's - a post,
 a reply, or an edit, including related silence - when memory is enabled, and for a check-in handed records due
 for review. Schedule wakes, deletion tidy-ups, and out-of-domain silence do not run it. Edits always reach the keeper when memory is enabled, even when unrelated, so earlier facts can be corrected through the durable keeper job. Legacy answer `remember` values are ignored. On deletion, the host removes the records
@@ -533,8 +533,7 @@ sending all work to one large model.
 
 | Model                      | Role                                                                  |
 | -------------------------- | --------------------------------------------------------------------- |
-| **Nemotron 3 Super**       | Routing, reads and ordinary answers, the note keeper, and the daily run (daily and monthly check-ins, including Always think deeply personas, the daily memory pass, and the day's and month's summaries) |
-| **Nemotron 3.5 Super VL**  | Reads of deep and AlwaysUltra turns, the schedule phase and workflow review, and AlwaysUltra answers (the infographic included) outside check-ins; it reasons far longer than Super, which is worth paying where a mistake carries forward, but not on every answer or on the daily run |
+| **Nemotron 3.5 Super VL**  | Persona routing, research, ordinary and Always think deeply answers, schedule planning and review, notes, check-ins, and daily and monthly summaries |
 | **Nemotron 3 Ultra**       | Answers for deep requests (reads too, for a persona without lookup tools such as the infographic), plus persona drafting |
 | **Nemotron 3.5 Lightning** | Optional dictation polishing |
 | **GLM-5.3-Flash**          | Reading screenshots and photos, once per post                         |
@@ -546,11 +545,11 @@ routing call against Super's 70 - so routing cost rose from about 0.12 yen to
 0.30 yen and a single-persona post to about 1.3-1.4 yen. Per-post work went back
 to Super. Lightning was tried for ordinary answers and notes, but its reasoning
 overflowed: an ordinary person reply hit the 26,000-token output ceiling three
-times running, about 80 seconds each, without an answer. With the current
-split, a post answered by one persona costs about 0.4-0.55 yen. See
+times running, about 80 seconds each, without an answer. With that earlier
+split, a post answered by one persona cost about 0.4-0.55 yen. See
 [What was hard about the AI](ai-lessons.md#14-a-newer-model-thought-far-more-and-a-smaller-one-never-stopped).
 
-The settings keep three slots — `lowModel` (Lightning), `middleModel` (Super)
+The settings keep three slots — `lowModel` (Lightning), `middleModel` (Super VL)
 and `highModel` (Ultra). On Nebius' own endpoint they are always the shipped
 models and are not saved; on other endpoints any OpenAI-compatible model name
 can go in each.
@@ -1365,7 +1364,7 @@ be created from the UI.
 
 Enter a Nebius Token Factory API key in Settings.
 
-Lightning, Super, and Ultra are configured for the low, middle, and high model
+Lightning, Super VL, and Ultra are configured for the low, middle, and high model
 slots by default.
 
 Other development commands include:
@@ -1704,7 +1703,7 @@ will ask whether to keep a record of something the user said.
 
 The most capable model is not automatically the best model for a frequent,
 narrow task. Smaller models can reduce both inference cost and response time.
-Model selection therefore considers speed as well as cost and accuracy. Depth is chosen by explicit phrases rather than a classification request, and even a deep turn reads on Super and spends Ultra only on the answer.
+Model selection therefore considers speed as well as cost and accuracy. Depth is chosen by explicit phrases rather than a classification request, and even a deep turn reads on Super VL and spends Ultra only on the answer.
 
 The routing redesign is the clearest example.
 

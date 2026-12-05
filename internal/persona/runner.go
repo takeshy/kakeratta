@@ -740,45 +740,31 @@ func (r *Runner) run(ctx context.Context, skill Skill, thread []timeline.Entry, 
 	ctx = llm.WithTrace(ctx, llm.Trace{Persona: skill.ID, Trigger: trigger.ID, Wake: wakeKind(trigger, listening, wakeInstructions)})
 	resumed := resumedFrom(ctx)
 	checkIn := strings.HasPrefix(wakeInstructions, dailyHeader) || strings.HasPrefix(wakeInstructions, monthlyHeader)
-	if checkIn && nebiusShipped(client, settings) {
-		ctx = context.WithValue(ctx, checkInModelKey{}, personaModel(settings))
-	}
 	skill = skill.forTurn()
 	// Check-in text contains summaries and historical posts, not a new
 	// request to think deeply. AlwaysUltra still selects the research budget;
-	// the shipped Nebius check-in model override below keeps that work on Super.
-	if !strings.HasPrefix(wakeInstructions, dailyHeader) && !strings.HasPrefix(wakeInstructions, monthlyHeader) {
+	// shipped Nebius check-ins use the middle model for their answers.
+	if !checkIn {
 		deep = deep || wantsDeep(trigger.Text)
 	}
 	requestedDeep := deep
 	deep = deep || skill.AlwaysUltra
 
 	root := timeline.RootOf(trigger)
-	// Depth is fixed before the read/answer loop. A deep or AlwaysUltra turn
-	// reads on a larger model than the everyday one, and answers on one too.
-	everyday := personaModel(settings)
-	readBase := everyday
-	answerModel := everyday
-	phaseModel := planningModel(client, settings)
-	slot := "super"
+	middle := personaModel(settings)
+	answerModel, slot := middle, "super"
 	switch {
+	case checkIn && nebiusShipped(client, settings):
+		// Check-ins use the middle model even when resuming a deep turn.
 	case requestedDeep:
-		readBase = deepReadModel(client, settings)
 		answerModel, slot = ultraModel(settings), "ultra"
 	case deep:
-		readBase = deepReadModel(client, settings)
 		answerModel = consideredModel(client, settings)
 		if answerModel == ultraModel(settings) {
 			slot = "ultra"
 		}
 	}
-	readBase = checkInModel(ctx, readBase)
-	answerModel = checkInModel(ctx, answerModel)
-	phaseModel = checkInModel(ctx, phaseModel)
-	if checkInModel(ctx, "") != "" {
-		slot = "super"
-	}
-	if client == nil || client.BaseURL == "" || answerModel == "" || phaseModel == "" {
+	if client == nil || client.BaseURL == "" || answerModel == "" || middle == "" {
 		return nil
 	}
 	if resumed == nil {
@@ -866,7 +852,7 @@ func (r *Runner) run(ctx context.Context, skill Skill, thread []timeline.Entry, 
 	// referenced are the records read this turn, for their dates to move.
 	referenced := map[string]bool{}
 
-	record := runRecord{Persona: skill.ID, Trigger: trigger.ID, Wake: wakeKind(trigger, listening, wakeInstructions), Path: "workflow", Model: answerModel, Reviewer: checkInModel(ctx, reviewModel(client, settings))}
+	record := runRecord{Persona: skill.ID, Trigger: trigger.ID, Wake: wakeKind(trigger, listening, wakeInstructions), Path: "workflow", Model: answerModel, Reviewer: middle}
 	defer func() { logRun(record) }()
 	failed := func(err error) *timeline.Entry {
 		record.Error = err.Error()
@@ -991,8 +977,9 @@ func (r *Runner) run(ctx context.Context, skill Skill, thread []timeline.Entry, 
 			capabilities: func() readCapabilities {
 				return currentReadCapabilities(skill, set, budget, post.Place, readLimit-readsUsed)
 			},
-			lookup: lookup,
-			model:  readModel(readBase, answerModel, set, post.Place),
+			lookup:       lookup,
+			model:        readModel(middle, answerModel, set, post.Place),
+			middleAnswer: slot == "super",
 		})
 		if err != nil {
 			return failed(err)
@@ -1014,9 +1001,9 @@ func (r *Runner) run(ctx context.Context, skill Skill, thread []timeline.Entry, 
 	record.Answer = answer
 	encodedAnswer, _ := json.Marshal(answer)
 	phaseContext := user + "\n\nこのターンに読んだ内容:\n" + strings.Join(read, "\n\n") + "\n\n完成した Answer:\n" + string(encodedAnswer)
-	// Schedule planning stays on Super, including regeneration.
+	// Schedule planning uses the middle model, including regeneration.
 	log := turnLog{}
-	plan, err := r.planPhases(ctx, client, phaseModel, skill, *answer, phaseContext, wakeInstructions+scheduleNoteLanguageRule(threadLanguage(thread)), rules, phaseLookup,
+	plan, err := r.planPhases(ctx, client, middle, skill, *answer, phaseContext, wakeInstructions+scheduleNoteLanguageRule(threadLanguage(thread)), rules, phaseLookup,
 		func(plan Workflow) (*Review, error) {
 			return r.review(ctx, client, settings, skill, thread, trigger, *answer, plan,
 				"既存の予定:\n"+scheduleList+"\n読んだ内容:\n"+clip(strings.Join(read, "\n\n"), 20000), names, here)
@@ -1239,40 +1226,17 @@ func turnLine(named, listening bool) string {
 	return ""
 }
 
-// personaModel handles research, phases and ordinary answers: Super, or whatever sits
+// personaModel handles research, phases and ordinary answers on the model selected
 // in the middle slot. An unset slot falls back to the light one so a
 // single-model setup still works.
 func personaModel(settings store.Settings) string {
 	return firstSet(settings.MiddleModel, settings.LowModel)
 }
 
-// On Nebius with the shipped middle model, a turn's jobs go to the model that
-// pays for itself there. Super VL reasons far longer than Super - worth it for
-// what a mistake would carry forward, but not for every
-// answer. Routing, ordinary answers, notes and everything else stay on Super.
-// (Lightning answered an ordinary person turn with 26,000 tokens three times
-// running, about 80 seconds each, and never handed in an answer.)
-// OpenRouter, another endpoint and a chosen middle model keep their slots.
+// Only the shipped Nebius configuration uses middle for AlwaysUltra answers.
 func nebiusShipped(client *llm.Client, settings store.Settings) bool {
 	return client != nil && !client.OpenRouter && strings.TrimRight(strings.TrimSpace(client.BaseURL), "/") == store.NebiusBaseURL &&
-		strings.TrimSpace(settings.MiddleModel) == store.NemotronSuper
-}
-
-// planningModel plans schedules and reviews the plan.
-func planningModel(client *llm.Client, settings store.Settings) string {
-	if nebiusShipped(client, settings) {
-		return store.NemotronSuperVL
-	}
-	return personaModel(settings)
-}
-
-// deepReadModel reads for a deep or AlwaysUltra turn. On Nebius an AlwaysUltra
-// answer is on the same model, so its reads and answer share one loop.
-func deepReadModel(client *llm.Client, settings store.Settings) string {
-	if nebiusShipped(client, settings) {
-		return store.NemotronSuperVL
-	}
-	return personaModel(settings)
+		strings.TrimSpace(settings.MiddleModel) == store.NemotronSuperVL
 }
 
 // consideredModel answers for a persona set to always think deeply. A post
@@ -1282,17 +1246,6 @@ func consideredModel(client *llm.Client, settings store.Settings) string {
 		return store.NemotronSuperVL
 	}
 	return ultraModel(settings)
-}
-
-type checkInModelKey struct{}
-
-// Daily/monthly work keeps Super, including planning, review and AlwaysUltra
-// personas. run restores the override on external-answer resume as well.
-func checkInModel(ctx context.Context, fallback string) string {
-	if model, _ := ctx.Value(checkInModelKey{}).(string); model != "" {
-		return model
-	}
-	return fallback
 }
 
 // readModel is the model that gathers evidence for an answer on answerModel.

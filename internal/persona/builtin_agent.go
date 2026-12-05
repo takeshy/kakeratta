@@ -62,9 +62,9 @@ func (r *Runner) deliverBuiltinAgent(outer context.Context, entry timeline.Entry
 	// The destination was selected during preparation; a later settings
 	// change must not detach this turn to an external agent.
 	settings.ExternalAgent.Paused = true
-	// Direct built-in questions use Super VL for the combined read/answer
-	// loop. Explicit depth wording still selects the configured Ultra slot.
-	if settings.ChatProvider == "" {
+	// The original provider uses Super VL. OpenRouter and direct providers
+	// already have the selected middle and high models from Server.client.
+	if !settings.OpenRouterMode && settings.ChatProvider == "" {
 		settings.MiddleModel = store.NemotronSuperVL
 	}
 	skill := builtinAgent()

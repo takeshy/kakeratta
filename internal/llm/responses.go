@@ -9,14 +9,16 @@ import (
 
 // Output items belong to one model and live only for the duration of the tool loop.
 type responseContinuation struct {
-	model string
-	items []json.RawMessage
+	model            string
+	items            []json.RawMessage
+	reasoningDetails []json.RawMessage
+	reasoning        string
 }
 
 func responsesBody(req Request) map[string]any {
 	input := make([]any, 0, len(req.Messages))
 	for i, m := range req.Messages {
-		if m.continuation != nil && m.continuation.model == req.Model {
+		if m.continuation != nil && m.continuation.model == req.Model && len(m.continuation.items) > 0 {
 			for _, item := range m.continuation.items {
 				input = append(input, item)
 			}
@@ -47,6 +49,9 @@ func responsesBody(req Request) map[string]any {
 		}
 	}
 	body := map[string]any{"model": req.Model, "input": input, "store": false, "include": []string{"reasoning.encrypted_content"}}
+	if req.ReasoningEffort != "" {
+		body["reasoning"] = map[string]string{"effort": req.ReasoningEffort}
+	}
 	if req.MaxTokens > 0 {
 		body["max_output_tokens"] = req.MaxTokens
 	}

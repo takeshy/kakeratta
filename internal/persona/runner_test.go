@@ -648,7 +648,7 @@ func remarks(t *testing.T, s *store.Store) []timeline.Entry {
 
 // Everyone a post reaches answers at once, on the same model, and nobody gets
 // a second turn to listen to the others.
-func TestEveryoneAnswersTogetherOnSuper(t *testing.T) {
+func TestEveryoneAnswersTogetherOnSuperVL(t *testing.T) {
 	runner, s, stub := setup(t, func(system, user string) string {
 		switch {
 		case strings.Contains(system, "振り分け"):
@@ -669,8 +669,8 @@ func TestEveryoneAnswersTogetherOnSuper(t *testing.T) {
 	if said := remarks(t, s); len(said) != 2 {
 		t.Fatalf("remarks = %+v", said)
 	}
-	if stub.modelFor("michi") != store.NemotronSuper || stub.modelFor("tabe") != store.NemotronSuper {
-		t.Fatalf("models = %q, %q; want Super", stub.modelFor("michi"), stub.modelFor("tabe"))
+	if stub.modelFor("michi") != store.NemotronSuperVL || stub.modelFor("tabe") != store.NemotronSuperVL {
+		t.Fatalf("models = %q, %q; want Super VL", stub.modelFor("michi"), stub.modelFor("tabe"))
 	}
 }
 
@@ -684,7 +684,7 @@ func TestAReplyAskingForMoreIsAnsweredOnUltra(t *testing.T) {
 		slot     string
 	}{
 		{"詳しく", true, store.NemotronUltra, "ultra"},
-		{"ありがとう", false, store.NemotronSuper, "super"},
+		{"ありがとう", false, store.NemotronSuperVL, "super"},
 	} {
 		t.Run(tc.reply, func(t *testing.T) {
 			asked := ""
@@ -1342,8 +1342,8 @@ func TestReviewerRetriesMalformedToolVerdict(t *testing.T) {
 		t.Fatalf("review loop did not recover: checks=%d", checks)
 	}
 	for _, model := range stub.reviewModels {
-		if model != store.NemotronSuper {
-			t.Fatalf("review model = %q, want Super", model)
+		if model != store.NemotronSuperVL {
+			t.Fatalf("review model = %q, want Super VL", model)
 		}
 	}
 }

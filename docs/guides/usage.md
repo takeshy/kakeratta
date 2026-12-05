@@ -473,7 +473,7 @@ Amounts are estimates in USD: OpenRouter uses API-reported costs, while Nebius u
 
 ### Cost per post, measured
 
-Measured by posting and totaling the cost the same way AI usage does. These are not a fixed price or a guarantee; they vary with the number of personas, the amount of memory and history, text length and model prices.
+These examples were measured when ordinary replies used Nemotron 3 Super. These are not a fixed price or a guarantee; they vary with the number of personas, the amount of memory and history, text length and model prices.
 
 | Post | What ran | Cost (USD) |
 | --- | --- | --- |
@@ -491,12 +491,13 @@ Kakeratta defaults to NVIDIA Nemotron models through Nebius Token Factory.
 Under **Settings → Models → AI provider**, select a provider. For OpenAI or Gemini, enter its API key and click **Load models**. Model pickers initially show the saved selection and a shortlist of general-purpose models. Search by ID or choose “Show all models” to find other entries in the provider catalog. Select a **Default model** with tool calling and click **Test default model** to send a short function call. High, Low and image analysis use the default model until you choose an override. The initial Router is Jev on OpenRouter, OpenAI Decisions (gpt-6-luna) on OpenAI, and Gemini Decisions (gemini-decision-1) on Gemini. Choose a regular Router model to override it. Image analysis needs image input. Each provider keeps its own key and selections. Semantic search continues to use the separately configured embedding connection.
 
 - Nemotron 3.5 Lightning — optional dictation polishing
-- Nemotron 3 Super — routing, reads and ordinary answers, the note keeper, daily and monthly check-ins, the daily memory pass, and the day's and month's summaries
-- Nemotron 3.5 Super VL — reads for deep requests and Always think deeply, schedule planning, workflow review, and answers for Always think deeply outside check-ins
+- Nemotron 3.5 Super VL — Persona routing, research, ordinary and Always think deeply answers, schedule planning and review, notes, check-ins, and daily and monthly summaries
 - Nemotron Ultra — answers for deep requests, plus persona drafting
 - Nebius Token Factory — inference backend
 
-Nebius uses Nemotron 3 Super for routing. To use OpenRouter, select it under Settings → Models → AI provider, enter an API key
+On OpenAI and Gemini, leave the Low model on **Use default model** to share the Middle model. Set **Default model reasoning effort** (initially medium) and **Low model reasoning effort** (initially low) independently. Choose **Model default** to let the provider select the effort.
+
+Nebius uses Nemotron 3.5 Super VL for routing. To use OpenRouter, select it under Settings → Models → AI provider, enter an API key
 and check the connection to fetch available models and pick one for each slot.
 The OpenRouter Router defaults to Jev (`~typesafe/jev-latest`). In the 20-production-item comparison,
 Jev scored 5/5 on disputed cases, averaged 0.37 seconds, and cost about ¥0.026
@@ -510,28 +511,28 @@ continues to use Qwen3-Embedding-8B on the main backend.
 
 ![Settings: profile, provider and model selection, web search, AI usage, this device, input, daily check-in, backup, then Voice and Integrations to open](../captures/en/settings.png)
 
-| For | Slot chosen with OpenRouter | Default |
+| For | Slot chosen with OpenRouter | OpenRouter default |
 | --- | --- | --- |
-| Optional dictation polishing | low | Nemotron 3.5 Lightning |
-| Reads and the note keeper | middle | Nemotron 3 Super |
-| Reads for deep requests and Always think deeply | middle | Nemotron 3.5 Super VL |
-| Ordinary final answers | middle | Nemotron 3 Super |
-| Schedule planning | middle | Nemotron 3.5 Super VL |
-| Daily and monthly check-ins (including Always think deeply personas), the daily memory pass, the day's and month's summaries | middle | Nemotron 3 Super |
-| Answers for Always think deeply, outside check-ins | high | Nemotron 3.5 Super VL |
-| Answers for deep requests (reads too for the infographic, which has no lookup tools) | high | Nemotron Ultra |
+| Optional dictation polishing | low | DeepSeek V4.1 Flash 1017 (low reasoning effort) |
+| Reads and the note keeper | middle | DeepSeek V4.1 Flash 1017 |
+| Reads for deep requests and Always think deeply | middle | DeepSeek V4.1 Flash 1017 |
+| Ordinary final answers | middle | DeepSeek V4.1 Flash 1017 |
+| Schedule planning | middle | DeepSeek V4.1 Flash 1017 |
+| Daily and monthly ordinary check-ins, the daily memory pass, the day's and month's summaries | middle | DeepSeek V4.1 Flash 1017 |
+| Answers for Always think deeply, including check-ins | high | Kimi K3.1 Pro |
+| Answers for deep requests (reads too for the infographic, which has no lookup tools) | high | Kimi K3.1 Pro |
 | Reading images / OCR | Image analysis model | GLM-5.3-Flash |
-| Routing | router | Jev on OpenRouter, Nemotron 3 Super on Nebius |
-| Workflow review | middle | Nemotron 3.5 Super VL |
-| Persona drafting and editing | high | Nemotron Ultra |
+| Routing | router | Jev |
+| Workflow review | middle | DeepSeek V4.1 Flash 1017 |
+| Persona drafting and editing | high | Kimi K3.1 Pro |
 | Meaning-search embeddings | fixed | Qwen3-Embedding-8B |
 | Speech recognition | dictation settings | Browser speech recognition |
 | Read-aloud | — | The browser's own |
 
 The page has no direct Token Factory model picker: users enter an API key and
-those slots keep their defaults.
+Nebius uses the fixed models listed above the OpenRouter section.
 
-Personas normally read and answer on Super; **Always think deeply** selects Super VL for the answer. A post containing a phrase such as "詳しく", "深掘り", "ちゃんと調べて", "in detail" or "deep dive" is a deep request and is answered on Ultra. This is a plain phrase match, with no model judgment, so a request without such a phrase stays ordinary. Answers on the high model carry an Ultra badge.
+On Nebius, personas normally read and answer on Super VL. **Always think deeply** increases the research budget. A post containing a phrase such as "詳しく", "深掘り", "ちゃんと調べて", "in detail" or "deep dive" is a deep request and is answered on Ultra. This is a plain phrase match, with no model judgment, so a request without such a phrase stays ordinary. Answers on the high model carry an Ultra badge.
 An ordinary turn reads and answers in one flow, and answers in a single call when nothing needs reading. For a deep request or Always think deeply, a persona with lookup tools such as Web search reads on Super VL and answers on Ultra for a deep request, or reads and answers on Super VL for Always think deeply; the infographic, which has none, reads and answers on its answer model. Research permits up to 10 reads and 2 Web searches normally, or 20 reads and 4 Web searches for deep requests and Always think deeply. Each round receives the remaining search count. At zero, Web search is removed from the choices, while other available reads and finishing research remain possible. Unconfigured tools and memory reads for memoryless personas are not offered.
 
 Once an external agent's connection key has been issued and **Use the external agent**
@@ -541,11 +542,11 @@ or Obsidian's [LLM Connect Hub](https://github.com/takeshy/obsidian-llm-connect-
 (the checkbox appears only while a connection is configured and external-agent use is enabled).
 Such a persona hands only the part that reads the context, looks things up and
 writes the answer to the agent connected over MCP. kakeratta then decides the
-turn's schedules and notes on Super, assembles them
+turn's schedules and notes on Super VL, assembles them
 with the answer into a workflow, reviews it as in the table above when it holds a
 schedule, runs it, and publishes the answer. If the
 agent does not claim the turn within 3 minutes, or no answer is accepted within
-15 minutes of the claim, the built-in path takes the turn back and answers on Super, Ultra for deep requests, or Super VL for Always think deeply. The waits are under Settings →
+15 minutes of the claim, the built-in path takes the turn back and answers on Super VL, or Ultra for an explicit deep request. The waits are under Settings →
 Integrations, where **Use the external agent** can pause it for a while. See [Hermes Agent setup](hermes.md), or the
 [manual](https://kakeratta.net/manual/?lang=en#en-hermes) for LLM Connect Hub.
 
