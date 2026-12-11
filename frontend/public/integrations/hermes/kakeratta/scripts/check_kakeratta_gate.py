@@ -7,7 +7,7 @@ to skip LLM execution entirely (fail-closed, zero token spend).
 
 Both pending direct requests and pending persona asks are handled here, in code,
 by the distributed worker (direct_request_worker.py):
-- Direct requests (`@agent`): claim_request -> one Ultra session -> reply_request.
+- Direct requests (`@agent`): claim_request -> one child-model session -> reply_request.
 - Persona asks: claim_ask -> one Super VL session with only `read_for_ask` and `web` tools -> submit_answer.
 Because the worker claims, runs and submits in code without waking the Cron
 parent, normal ticks always return {"wakeAgent": false} with zero parent-model

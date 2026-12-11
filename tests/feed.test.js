@@ -172,10 +172,10 @@ test("a reply's link renders as a link that opens in a new tab", (t) => {
   assert.equal(link?.target, "_blank");
 });
 
-// An answer on Ultra is marked, so a reply to "もっと詳しく" can be told
-// apart from an ordinary one. Super is the default and goes unmarked, as does
+// A deep answer is marked, so a reply to "もっと詳しく" can be told
+// apart from an ordinary one. The ordinary answer goes unmarked, as does
 // a remark with no model (the user's own words, a failed turn).
-test("only a remark answered on Ultra carries the Ultra badge", (t) => {
+test("only a remark answered in the high slot carries the deep badge", (t) => {
   globalThis.Node = TestNode;
   globalThis.document = { createElement: (tag) => new TestNode(tag), createTextNode: value => Object.assign(new TestNode(), { textContent: value }), activeElement: null };
   t.after(() => { delete globalThis.Node; delete globalThis.document; });
@@ -199,7 +199,7 @@ test("only a remark answered on Ultra carries the Ultra badge", (t) => {
     const badges = badgesOf(entry.id);
     if (entry.model === "ultra") {
       assert.equal(badges.length, 1, `${entry.id} carries the badge`);
-      assert.equal(badges[0].textContent, "Ultra");
+      assert.equal(badges[0].textContent, "Deep");
     } else {
       assert.equal(badges.length, 0, `${entry.id} carries no badge`);
     }

@@ -60,7 +60,7 @@ Wake Gate (check_kakeratta_gate.py)
   → list_asks
   → pending / claimed の直接依頼ごとに direct_request_worker.py を実行
       → claim_request（コード）
-      → 専用 Hermes home で `hermes chat -Q` を1回実行（既定モデル: Nemotron 3 Ultra）
+      → 専用 Hermes home で `hermes chat -Q` を1回実行（既定モデル: Nemotron 3.5 Super VL。2026-12-21 の廃止までは Nemotron 3 Ultra）
       → 最終応答を reply_request（コード）
   → persona ask が pending のときだけ wakeAgent: true、それ以外は false
 ```

@@ -5,7 +5,7 @@ The Wake Gate (check_kakeratta_gate.py) hands open direct requests
 (`list_asks.requests`) and open persona asks (`list_asks.asks`) to this worker
 instead of waking the Nemotron Super cron parent.
 
-* Direct requests (`@agent`): claims in code (`claim_request`), runs one Ultra
+* Direct requests (`@agent`): claims in code (`claim_request`), runs one child-model
   `hermes chat` session with the worker's read-only/configured tools, and posts
   the final response in code (`reply_request`).
 * Persona asks: claims in code (`claim_ask`), runs one Super VL `hermes chat`
@@ -217,7 +217,7 @@ def prepare_worker_home(home: Path, main_cfg, cfg, url, headers, parent: Path = 
     """Write the worker's own Hermes home and return it.
 
     Model calls go through the Hermes CLI with this home, never straight to
-    the provider. Its config.yaml carries Ultra with the output cap, the
+    the provider. Its config.yaml carries the child model with the output cap, the
     parent's provider settings (credentials stay `${VAR}` references), and
     the kakeratta MCP server restricted to READONLY_MCP_TOOLS, and this
     script's read-only file server (`files`) over the readable roots, plus the
@@ -698,7 +698,7 @@ def _is_english(context):
 
 
 def run_agent(cfg, context, request_id, home):
-    """Run Ultra once as a Hermes agent; returns the reply text."""
+    """Run the child model once as a Hermes agent; returns the reply text."""
     text, session = hermes_run(cfg, _agent_prompt(context), cfg["toolsets"], cfg["max_turns"], "agent")
     reply = clean_response(text)
     audit(home, request_id, "agent_run", {"session": session, "reply_chars": len(reply)})
@@ -1047,7 +1047,7 @@ LEGACY_PARENT_SUPER = "nvidia/nemotron-3-super-120b-a12b"
 def persona_model_config(main_cfg):
     """Upgrade the legacy Token Factory Super in generated persona homes.
 
-    Respect deliberate model/provider choices; Ultra direct requests use the
+    Respect deliberate model/provider choices; direct requests use the
     separate model_config path and are unaffected.
     """
     model = copy.deepcopy((main_cfg or {}).get("model") or {})

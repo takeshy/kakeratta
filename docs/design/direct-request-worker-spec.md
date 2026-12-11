@@ -58,7 +58,7 @@ Wake Gate (check_kakeratta_gate.py)
   → list_asks
   → run direct_request_worker.py for each pending / claimed direct request
       → claim_request (code)
-      → one `hermes chat -Q` in a dedicated Hermes home (default: Nemotron 3 Ultra)
+      → one `hermes chat -Q` in a dedicated Hermes home (default: Nemotron 3.5 Super VL; Nemotron 3 Ultra until its 2026-12-21 retirement)
       → reply_request with the final response (code)
   → wakeAgent: true only for pending persona asks; otherwise false
 ```

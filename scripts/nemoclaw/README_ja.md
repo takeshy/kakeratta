@@ -37,7 +37,7 @@ NemoClaw の導入、サンドボックス作成、Provider v2、通信許可、
 | 実行主体 | モデル | 経路 |
 | :--- | :--- | :--- |
 | 親（担当の回答、persona ask） | `nvidia/Nemotron-3.5-Super-VL` | オンボーディングが作る `inference.local` |
-| 子（`@agent` の直接依頼、delegation） | `nvidia/Nemotron-3-Ultra-550b-a55b` | Provider v2 で Token Factory へ直接（モデル名を維持） |
+| 子（`@agent` の直接依頼、delegation） | `nvidia/Nemotron-3.5-Super-VL`（推論 `high`。Nemotron 3 Ultra は2026-12-21に廃止） | Provider v2 で Token Factory へ直接（モデル名を維持） |
 
 事前に次の 2 ファイルを作ります（どちらも `chmod 600`。値はシェル履歴に残さない）。
 
@@ -60,9 +60,9 @@ scripts/nemoclaw/setup-hermes.sh
 2. **NemoClaw の導入とサンドボックス作成**: `NEMOCLAW_INSTALL_TAG`（既定 `v0.0.135`）の公式インストーラーを非対話で実行します。推論は `custom`（Token Factory）で、親モデルは Super-VL です。
 3. **Provider v2**: `profiles/tokenfactory.yaml` を取り込み、Provider `tokenfactory-v2` を作ってサンドボックスにつなぎます。**`providers_v2_enabled` はゲートウェイ全体（`--global`）で有効にします**。サンドボックス単位の設定では `_provider_tokenfactory_v2` がポリシーに入りません。資格情報はサンドボックスの起動時に入るので、必要なら再起動します。
 4. **通信許可**: Hermes が鍵なしで使う Web 検索（`mcp.exa.ai`、`search.parallel.ai`、`api.firecrawl.dev`、`api.keenable.ai`）を `hermes` と Python にだけ許可します。サンドボックスにはプロキシを迂回する経路も名前解決もないため、`no_proxy` では通りません。kakeratta は、`https://` なら NemoClaw の管理 MCP（`mcp add`、トークンは OpenShell が差し込む）、`http://`（ローカル開発）なら管理 MCP が HTTPS 必須のため宛先だけをポリシーで許可し、トークンを `config.yaml` に書きます。
-5. **Hermes の設定**: `/sandbox/.hermes/config.yaml` を直接編集します（ハッシュファイルには触れません）。`tool_search: "off"`、`agent.max_turns: 15`、cron のツールセット、`delegation`（Ultra、Token Factory 直、`reasoning_effort: high`）を設定します。
+5. **Hermes の設定**: `/sandbox/.hermes/config.yaml` を直接編集します（ハッシュファイルには触れません）。`tool_search: "off"`、`agent.max_turns: 15`、cron のツールセット、`delegation`（Super VL、Token Factory 直、`reasoning_effort: high`）を設定します。
 6. **Skill・Wake Gate・ワーカー**: リポジトリの `frontend/public/integrations/hermes/kakeratta/` から配置し、1 分ごとの cron `kakeratta` を作ります。
-7. **確認**: サンドボックス内から Ultra を名前どおりに呼べること、Wake Gate の `list_asks` が通ることを確かめます。
+7. **確認**: サンドボックス内から子のモデルを名前どおりに呼べること、Wake Gate の `list_asks` が通ることを確かめます。
 
 ローカル開発の kakeratta に接続する場合は、`KAKERATTA_ADDR=:8787 task dev` で起動し、URL にはサンドボックスから届くホストの IP（WSL なら `ip -4 addr show eth0` のアドレス）を書きます。WSL の IP が変わったら、URL を直してもう一度実行します。kakeratta の「使用する接続先」がこのキーの接続になっていないと `list_asks` は 401 になります。
 
@@ -174,7 +174,7 @@ delegation:
   provider: custom
   base_url: https://api.tokenfactory.nebius.com/v1
   api_key: ${TOKENFACTORY_API_KEY}
-  model: nvidia/Nemotron-3-Ultra-550b-a55b
+  model: nvidia/Nemotron-3.5-Super-VL
   reasoning_effort: high
 
 tools:
@@ -182,7 +182,7 @@ tools:
     enabled: "off" # Direct disclosure（JSONエスケープ破損防止）
 
 agent:
-  max_turns: 15 # persona ask用。直接依頼は別WorkerがUltraで実行
+  max_turns: 15 # persona ask用。直接依頼は別Workerで実行
 
 platform_toolsets:
   cron: # 直接依頼でファイル操作や自律作業、委譲をさせる場合に許可

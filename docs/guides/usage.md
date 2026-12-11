@@ -152,7 +152,7 @@ The result is Markdown with emoji and Mermaid diagrams, displayed within the tim
 and explanations use the browser display language at submission, including
 requests queued offline. It uses existing material without Web search. The
 infographic persona defaults to memory off and Always think deeply on, so it answers on Super VL;
-ask "in detail" and that infographic is made on Ultra.
+ask "in detail" and it considers that infographic more deeply.
 
 ## Timeline
 
@@ -465,7 +465,7 @@ Amounts are estimates in USD: OpenRouter uses API-reported costs, while Nebius u
 
 ### What raises the cost
 
-- **Deep answers**: requests like “in detail” research several times on Super VL and answer on Ultra. Personas with Always think deeply research and answer on Super VL even without “in detail”. Either costs several times an ordinary reply.
+- **Deep answers**: requests like “in detail” research several times on Super VL and answer after deeper consideration. Personas with Always think deeply research and answer on Super VL even without “in detail”. Either costs several times an ordinary reply.
 - **Several personas**: a post that reaches several personas runs an answer and a record for each. More active personas also lengthen the routing input.
 - **Web search**: Tavily and OpenAI search results are used by the answering persona. The private timeline displays Google Search responses directly. Tavily's search fee is separate and not in the AI usage amount.
 - **Memory and history**: each turn reads the current facts and recent records, so input grows as memory does.
@@ -473,7 +473,7 @@ Amounts are estimates in USD: OpenRouter uses API-reported costs, while Nebius u
 
 ### Cost per post, measured
 
-These examples were measured when ordinary replies used Nemotron 3 Super. These are not a fixed price or a guarantee; they vary with the number of personas, the amount of memory and history, text length and model prices.
+These examples were measured when ordinary replies used Nemotron 3 Super and deep answers used Nemotron 3 Ultra. These are not a fixed price or a guarantee; they vary with the number of personas, the amount of memory and history, text length and model prices.
 
 | Post | What ran | Cost (USD) |
 | --- | --- | --- |
@@ -491,8 +491,7 @@ Kakeratta defaults to NVIDIA Nemotron models through Nebius Token Factory.
 Under **Settings → Models → AI provider**, select a provider. For OpenAI or Gemini, enter its API key and click **Load models**. Model pickers initially show the saved selection and a shortlist of general-purpose models. Search by ID or choose “Show all models” to find other entries in the provider catalog. Select a **Default model** with tool calling and click **Test default model** to send a short function call. High, Low and image analysis use the default model until you choose an override. The initial Router is Jev on OpenRouter, OpenAI Decisions (gpt-6-luna) on OpenAI, and Gemini Decisions (gemini-decision-1) on Gemini. Choose a regular Router model to override it. Image analysis needs image input. Each provider keeps its own key and selections. Semantic search continues to use the separately configured embedding connection.
 
 - Nemotron 3.5 Lightning — optional dictation polishing
-- Nemotron 3.5 Super VL — Persona routing, research, ordinary and Always think deeply answers, schedule planning and review, notes, check-ins, and daily and monthly summaries
-- Nemotron Ultra — answers for deep requests, plus persona drafting
+- Nemotron 3.5 Super VL — Persona routing, research, ordinary, Always think deeply and deep-request answers, persona drafting, schedule planning and review, notes, check-ins, and daily and monthly summaries
 - Nebius Token Factory — inference backend
 
 On OpenAI and Gemini, leave the Low model on **Use default model** to share the Middle model. Set **Default model reasoning effort** (initially medium) and **Low model reasoning effort** (initially low) independently. Choose **Model default** to let the provider select the effort.
@@ -532,8 +531,8 @@ continues to use Qwen3-Embedding-8B on the main backend.
 The page has no direct Token Factory model picker: users enter an API key and
 Nebius uses the fixed models listed above the OpenRouter section.
 
-On Nebius, personas normally read and answer on Super VL. **Always think deeply** increases the research budget. A post containing a phrase such as "詳しく", "深掘り", "ちゃんと調べて", "in detail" or "deep dive" is a deep request and is answered on Ultra. This is a plain phrase match, with no model judgment, so a request without such a phrase stays ordinary. Answers on the high model carry an Ultra badge.
-An ordinary turn reads and answers in one flow, and answers in a single call when nothing needs reading. For a deep request or Always think deeply, a persona with lookup tools such as Web search reads on Super VL and answers on Ultra for a deep request, or reads and answers on Super VL for Always think deeply; the infographic, which has none, reads and answers on its answer model. Research permits up to 10 reads and 2 Web searches normally, or 20 reads and 4 Web searches for deep requests and Always think deeply. Each round receives the remaining search count. At zero, Web search is removed from the choices, while other available reads and finishing research remain possible. Unconfigured tools and memory reads for memoryless personas are not offered.
+On Nebius, personas normally read and answer on Super VL. **Always think deeply** increases the research budget. A post containing a phrase such as "詳しく", "深掘り", "ちゃんと調べて", "in detail" or "deep dive" is a deep request and is answered in the high slot (Super VL on Nebius). This is a plain phrase match, with no model judgment, so a request without such a phrase stays ordinary. Answers on the high model carry a Deep (熟考) badge.
+An ordinary turn reads and answers in one flow, and answers in a single call when nothing needs reading. For a deep request or Always think deeply, a persona with lookup tools such as Web search reads on Super VL and answers in the high slot for a deep request, or reads and answers on Super VL for Always think deeply; the infographic, which has none, reads and answers on its answer model. Research permits up to 10 reads and 2 Web searches normally, or 20 reads and 4 Web searches for deep requests and Always think deeply. Each round receives the remaining search count. At zero, Web search is removed from the choices, while other available reads and finishing research remain possible. Unconfigured tools and memory reads for memoryless personas are not offered.
 
 Once an external agent's connection key has been issued and **Use the external agent**
 is enabled in settings, each persona can turn on
@@ -546,7 +545,7 @@ turn's schedules and notes on Super VL, assembles them
 with the answer into a workflow, reviews it as in the table above when it holds a
 schedule, runs it, and publishes the answer. If the
 agent does not claim the turn within 3 minutes, or no answer is accepted within
-15 minutes of the claim, the built-in path takes the turn back and answers on Super VL, or Ultra for an explicit deep request. The waits are under Settings →
+15 minutes of the claim, the built-in path takes the turn back and answers on Super VL, in the high slot for an explicit deep request. The waits are under Settings →
 Integrations, where **Use the external agent** can pause it for a while. See [Hermes Agent setup](hermes.md), or the
 [manual](https://kakeratta.net/manual/?lang=en#en-hermes) for LLM Connect Hub.
 
@@ -556,7 +555,7 @@ The external agent can also post proactively as an active persona that prefers i
 
 ### Ask the built-in AI directly
 
-Use `@ai` to ask the built-in AI without choosing a persona. For example, “`@ai When did I last leave Yokohama?`” searches past posts, locations and dates and cites the supporting posts. Missing records do not establish an answer. Ordinary questions use Super VL; explicit depth wording such as “in detail” or “詳しく” uses Ultra.
+Use `@ai` to ask the built-in AI without choosing a persona. For example, “`@ai When did I last leave Yokohama?`” searches past posts, locations and dates and cites the supporting posts. Missing records do not establish an answer. Ordinary questions use Super VL; explicit depth wording such as “in detail” or “詳しく” uses the high slot (also Super VL on Nebius).
 
 You can choose the built-in AI even with external integration enabled. Type `@` to see **Built-in AI**, which inserts `@ai`. **External agent**, inserting `@agent`, is offered only when external integration is enabled and a connection is configured. The addresses have fixed destinations: `@ai` is built-in and `@agent` is external.
 

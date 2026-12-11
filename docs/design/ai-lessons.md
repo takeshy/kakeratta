@@ -20,7 +20,7 @@ to see it happen.
 post / reply
  ↓ the image is read once                  (GLM-5.3-Flash)
  ↓ routing           Nemotron Super VL (or optional Jev) matches it against each persona's routing condition
- ↓ every recipient, in parallel, one turn   (depth from explicit phrases; Super VL reads, Ultra answers explicit deep requests)
+ ↓ every recipient, in parallel, one turn   (depth from explicit phrases; Super VL reads, the high slot answers explicit deep requests)
      read     → current facts and latest records, older records, timeline search, web search, places, routes
      answer   → final text and sources, plus whether a schedule is needed when permitted
      plan     → propose schedule changes; validate structure, ownership, and times in code
@@ -191,9 +191,9 @@ rule refusing tools on a low persona, and the person writing a persona having
 to guess how hard its posts would be.
 
 Built-in personas normally answer on Super VL, with recipients running in parallel.
-**Always think deeply** selects a considered final answer for ordinary requests too - Super VL on Nebius, Ultra elsewhere. Depth is fixed before the first model call by explicit phrases in the current post, such as "詳しく" or "in detail", or by AlwaysUltra. Models no longer choose depth or write a preliminary research plan. Ordinary turns have 10 reads and 2 Web searches; deep and AlwaysUltra turns have 20 and 4 from the start.
+**Always think deeply** selects a considered final answer for ordinary requests too - Super VL on Nebius, the high-slot model elsewhere. Depth is fixed before the first model call by explicit phrases in the current post, such as "詳しく" or "in detail", or by AlwaysUltra. Models no longer choose depth or write a preliminary research plan. Ordinary turns have 10 reads and 2 Web searches; deep and AlwaysUltra turns have 20 and 4 from the start.
 
-Ordinary turns combine reading and answering on Super VL. On Nebius, deep turns with lookup tools read on Super VL and answer on Ultra, and AlwaysUltra turns read and answer on Super VL in one loop; personas without lookup tools of their own, such as the infographic, keep the combined loop on their answer model. Research reports the remaining Web-search allowance each round and removes exhausted or unavailable reads from the schema. Web exhaustion still permits other reads or a final answer (`finish_read` during split research). Schedule planning and its review run on Super VL on Nebius (see section 14); only plans containing schedules receive model review.
+Ordinary turns combine reading and answering on Super VL. On Nebius, deep turns with lookup tools read on Super VL and answer on the high slot (Super VL since Nemotron 3 Ultra retired on 2026-12-21), and AlwaysUltra turns read and answer on Super VL in one loop; personas without lookup tools of their own, such as the infographic, keep the combined loop on their answer model. Research reports the remaining Web-search allowance each round and removes exhausted or unavailable reads from the schema. Web exhaustion still permits other reads or a final answer (`finish_read` during split research). Schedule planning and its review run on Super VL on Nebius (see section 14); only plans containing schedules receive model review.
 
 The former standalone Lightning check judged 15 synthetic replies correctly in 0.67 seconds on average on 2026-09-22; Super also got 15/15 but took 1.30 seconds at about five times the cost. Real use later exposed a false result for a short "詳しく" reply. The separate check has been removed. Each remark still records the final-answer model slot, and the timeline marks Ultra answers.
 

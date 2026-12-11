@@ -3,7 +3,7 @@
 # NemoClaw / OpenShell 上に kakeratta 用の Hermes を構築する
 # ==============================================================================
 # 親（担当の回答）は Super-VL を OpenShell の inference.local で、子（@agent と
-# delegation）は Ultra を Provider v2 経由の Token Factory 直結で動かします。
+# delegation）は Super-VL を Provider v2 経由の Token Factory 直結で動かします。
 # 何度実行しても同じ状態に収束します。
 #
 # 必要なもの:
@@ -106,7 +106,7 @@ else
 fi
 nemohermes "$SANDBOX" status >/dev/null 2>&1 || die "サンドボックス $SANDBOX が動いていません"
 
-# --- 3. Provider v2（Ultra をモデル名のまま Token Factory へ）-----------------
+# --- 3. Provider v2（子のモデルをモデル名のまま Token Factory へ）-----------
 log "Provider v2 を設定"
 # サンドボックス単位の設定では Provider の通信許可がポリシーに入らない。
 openshell settings set -g "$GATEWAY" --global --yes --key providers_v2_enabled --value true >/dev/null
