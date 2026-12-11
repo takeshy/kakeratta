@@ -106,8 +106,8 @@ func TestSavePersonaDraftKeepsMemoryAndActivation(t *testing.T) {
 }
 
 func TestPersonaBuilderUsesUltra(t *testing.T) {
-	if got := personaBuilderModel(); got != store.NemotronUltra {
-		t.Fatalf("model=%q want=%q", got, store.NemotronUltra)
+	if got := personaBuilderModel(); got != store.NemotronSuperVL {
+		t.Fatalf("model=%q want=%q", got, store.NemotronSuperVL)
 	}
 }
 

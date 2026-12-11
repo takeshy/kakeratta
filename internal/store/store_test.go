@@ -294,7 +294,7 @@ func TestKeysAreNotInTheDefaults(t *testing.T) {
 		t.Fatal("low and middle are the same model by default")
 	}
 	// The high tier starts with Ultra.
-	if settings.HighModel != NemotronUltra {
+	if settings.HighModel != NemotronSuperVL {
 		t.Fatalf("high tier should use Ultra, got %q", settings.HighModel)
 	}
 }

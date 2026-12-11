@@ -291,7 +291,8 @@ deliver を呼んで答えてください。excluded_reasons には選ばない�
 		}
 		var ultra []string
 		for _, m := range previous.Measurements {
-			if m.Model == store.NemotronUltra {
+			// Earlier measurement files were recorded on the retired Ultra.
+			if m.Model == store.LegacyNemotronUltra {
 				ultra = m.Targets
 			}
 		}

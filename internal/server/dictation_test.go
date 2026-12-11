@@ -114,7 +114,7 @@ func TestLegacySpeechSettingsUseBrowser(t *testing.T) {
 	if got := s.ConfiguredSettings().Speech; got.Provider != "browser" || !got.FormatBeforeSend {
 		t.Fatalf("speech = %+v", got)
 	}
-	if got := s.Settings().HighModel; got != store.NemotronUltra {
+	if got := s.Settings().HighModel; got != store.NemotronSuperVL {
 		t.Fatalf("high = %q", got)
 	}
 }

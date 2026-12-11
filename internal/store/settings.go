@@ -27,7 +27,10 @@ const (
 	NemotronNano        = "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B"
 	LegacyNemotronSuper = "nvidia/nemotron-3-super-120b-a12b"
 	NemotronSuperVL     = "nvidia/Nemotron-3.5-Super-VL"
-	NemotronUltra       = "nvidia/Nemotron-3-Ultra-550b-a55b"
+	// LegacyNemotronUltra was retired from Token Factory serverless on
+	// 2026-12-21; Nebius names Super VL as its replacement. It stays only so
+	// earlier usage records keep their price.
+	LegacyNemotronUltra = "nvidia/Nemotron-3-Ultra-550b-a55b"
 	NebiusVision        = "zai-org/GLM-5.3-Flash"
 	OpenRouterRouter    = "~typesafe/jev-latest"
 	OpenRouterHigh      = "moonshotai/kimi-k3.1-pro"
@@ -256,7 +259,7 @@ func defaultSettings() Settings {
 		BaseURL:               NebiusBaseURL,
 		LowModel:              NemotronLightning,
 		MiddleModel:           NemotronSuperVL,
-		HighModel:             NemotronUltra,
+		HighModel:             NemotronSuperVL,
 		VisionModel:           NebiusVision,
 		RouterModel:           NemotronSuperVL,
 		OpenRouterRouterModel: OpenRouterRouter,
@@ -381,7 +384,7 @@ func openRouterModel(saved, fallback string) string {
 }
 
 func nebiusModels(settings Settings) Settings {
-	settings.LowModel, settings.MiddleModel, settings.HighModel = NemotronLightning, NemotronSuperVL, NemotronUltra
+	settings.LowModel, settings.MiddleModel, settings.HighModel = NemotronLightning, NemotronSuperVL, NemotronSuperVL
 	settings.VisionModel, settings.RouterModel = NebiusVision, NemotronSuperVL
 	return settings
 }
@@ -424,7 +427,7 @@ func effectiveSettings(settings Settings) Settings {
 	if strings.TrimSpace(settings.HighModel) == "" {
 		settings.HighModel = settings.MiddleModel
 		if usesNebiusEndpoint(settings) {
-			settings.HighModel = NemotronUltra
+			settings.HighModel = NemotronSuperVL
 		}
 	}
 	if strings.TrimSpace(settings.VisionModel) == "" {

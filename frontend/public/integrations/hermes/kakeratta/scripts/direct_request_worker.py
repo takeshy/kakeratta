@@ -31,10 +31,13 @@ from datetime import datetime, timezone
 import urllib.request
 import urllib.error
 
-WORKER_VERSION = "18"
+WORKER_VERSION = "19"
 
 # --- defaults -------------------------------------------------------------
-DEFAULT_MODEL = "nvidia/Nemotron-3-Ultra-550b-a55b"
+DEFAULT_MODEL = "nvidia/Nemotron-3.5-Super-VL"
+# Token Factory retired Ultra from serverless on 2026-12-21 and names Super VL
+# as its replacement; configs written before then still pin it.
+LEGACY_ULTRA = "nvidia/nemotron-3-ultra-550b-a55b"
 DEFAULT_REASONING = "high"
 MAX_RESUMES = 2              # later ticks that may resume an interrupted claimed request
 MAX_TURNS = 15               # tool-calling iterations in the direct-request run
@@ -162,10 +165,10 @@ def resolve_env(value):
 
 
 def model_config(cfg):
-    """The Ultra run settings, from config.yaml.
+    """The direct-request run settings, from config.yaml.
 
     Prefers a dedicated `kakeratta_worker` section, then Hermes's `delegation`
-    section (already pinned to Ultra over Provider v2). The parent's `model`
+    section (pinned to Token Factory over Provider v2). The parent's `model`
     section is never used: it names Super, which must not handle direct
     requests.
     """
@@ -179,15 +182,19 @@ def model_config(cfg):
         section = {}
     reasoning = section.get("reasoning_effort", section.get("reasoning", DEFAULT_REASONING))
     # A configured endpoint is kept as is: Token Factory over Provider v2 is
-    # how Ultra is reached by name. OpenShell's inference.local substitutes the
+    # how the model is reached by name. OpenShell's inference.local substitutes the
     # gateway's model (Super), so it is only the fallback when none is set.
     # NemoClaw bakes NEMOCLAW_INFERENCE_BASE_URL into the sandbox image for the
     # parent, so it must not override the section either.
     base_url = (section.get("base_url")
                 or os.environ.get("NEMOCLAW_INFERENCE_BASE_URL")
                 or "https://inference.local/v1")
+    model = section.get("model") or DEFAULT_MODEL
+    if (str(model).lower() == LEGACY_ULTRA
+            and str(base_url).rstrip("/") == "https://api.tokenfactory.nebius.com/v1"):
+        model = DEFAULT_MODEL
     return {
-        "model": section.get("model") or DEFAULT_MODEL,
+        "model": model,
         "provider": section.get("provider") or "custom",
         "base_url": base_url,
         "api_key_ref": section.get("api_key"),

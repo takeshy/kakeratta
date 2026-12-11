@@ -298,7 +298,7 @@ export const settings = {
   apiKey: "********",
   lowModel: "nvidia/Nemotron-3_5-Lightning",
   middleModel: "nvidia/Nemotron-3.5-Super-VL",
-  highModel: "nvidia/Nemotron-3-Ultra-550b-a55b",
+  highModel: "nvidia/Nemotron-3.5-Super-VL",
   visionModel: "zai-org/GLM-5.3-Flash",
   jevEnabled: false,
   openRouterApiKey: "",

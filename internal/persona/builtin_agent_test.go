@@ -80,10 +80,10 @@ func TestBuiltinAgentModels(t *testing.T) {
 		openRouter        bool
 	}{
 		{"@ai 最近いつ横浜から離れたっけ？", store.NemotronSuperVL, "super", false},
-		{"@ai 詳しく教えて", store.NemotronUltra, "ultra", false},
+		{"@ai 詳しく教えて", store.NemotronSuperVL, "ultra", false},
 		{"@ai OpenRouterで調べて", "custom-middle", "super", true},
 		{"@ai OpenRouterで詳しく調べて", store.OpenRouterHigh, "ultra", true},
-		{"@ai explain in detail", store.NemotronUltra, "ultra", false},
+		{"@ai explain in detail", store.NemotronSuperVL, "ultra", false},
 	} {
 		t.Run(tc.text, func(t *testing.T) {
 			r, s, stub := setup(t, func(string, string) string {
@@ -104,13 +104,14 @@ func TestBuiltinAgentModels(t *testing.T) {
 			entry := post(t, s, tc.text)
 			r.react(entry.ID)
 			answers := entriesBy(s, timeline.Agent)
-			wantCalls := 1
-			if tc.slot == "ultra" {
-				wantCalls = 2
-			}
 			reader := store.NemotronSuperVL
 			if tc.openRouter {
 				reader = settings.MiddleModel
+			}
+			// A deep answer reads first, unless the reader is the answer model too.
+			wantCalls := 1
+			if tc.slot == "ultra" && reader != tc.model {
+				wantCalls = 2
 			}
 			if len(stub.models) != wantCalls || stub.models[0] != reader || stub.models[len(stub.models)-1] != tc.model || len(answers) != 1 || answers[0].Model != tc.slot {
 				t.Fatalf("models=%v answers=%+v; want model=%s slot=%s", stub.models, answers, tc.model, tc.slot)

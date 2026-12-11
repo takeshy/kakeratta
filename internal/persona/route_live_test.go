@@ -49,7 +49,7 @@ func TestRouteLiveComparison(t *testing.T) {
 		in, out float64
 	}{
 		{store.NemotronLightning, 0.06, 0.24},
-		{store.NemotronUltra, 1.00, 3.00},
+		{store.NemotronSuperVL, 0.30, 0.90},
 	}
 	for _, model := range models {
 		t.Run(model.id, func(t *testing.T) {

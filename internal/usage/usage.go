@@ -23,7 +23,7 @@ var nebiusRates = map[string][2]float64{
 	strings.ToLower(store.NemotronNano):        {0.06, 0.24},
 	strings.ToLower(store.LegacyNemotronSuper): {0.30, 0.90},
 	strings.ToLower(store.NemotronSuperVL):     {0.30, 0.90},
-	strings.ToLower(store.NemotronUltra):       {1, 3},
+	strings.ToLower(store.LegacyNemotronUltra): {1, 3},
 	strings.ToLower(store.NebiusVision):        {0.15, 0.50},
 	"qwen/qwen3-embedding-8b":                  {0.01, 0},
 }

@@ -148,15 +148,23 @@ class ConfiguredWorkerTest(unittest.TestCase):
         self.assertEqual([c[0] for c in calls], ["claim_ask", "release_ask"])
 
     def test_direct_worker_keeps_configured_token_factory_endpoint(self):
-        # inference.local would replace Ultra with the gateway's Super, and
+        # inference.local would replace the configured model with the gateway's, and
         # NemoClaw sets NEMOCLAW_INFERENCE_BASE_URL to it in every sandbox.
-        cfg = {"delegation": {"model": "nvidia/Nemotron-3-Ultra-550b-a55b", "base_url": "https://api.tokenfactory.nebius.com/v1"}}
+        cfg = {"delegation": {"model": "nvidia/Nemotron-3.5-Super-VL", "base_url": "https://api.tokenfactory.nebius.com/v1"}}
         with patch.dict(os.environ, {"NEMOCLAW_INFERENCE_BASE_URL": "https://inference.local/v1"}):
             self.assertEqual(worker.model_config(cfg)["base_url"], "https://api.tokenfactory.nebius.com/v1")
             self.assertEqual(worker.model_config({"delegation": {"model": "m"}})["base_url"], "https://inference.local/v1")
         with patch.dict(os.environ, {}):
             os.environ.pop("NEMOCLAW_INFERENCE_BASE_URL", None)
             self.assertEqual(worker.model_config({"delegation": {"model": "m"}})["base_url"], "https://inference.local/v1")
+
+    def test_direct_worker_moves_retired_ultra_to_super_vl(self):
+        tf = "https://api.tokenfactory.nebius.com/v1"
+        cfg = {"delegation": {"model": "nvidia/Nemotron-3-Ultra-550b-a55b", "base_url": tf}}
+        self.assertEqual(worker.model_config(cfg)["model"], "nvidia/Nemotron-3.5-Super-VL")
+        self.assertEqual(worker.model_config({"delegation": {"base_url": tf}})["model"], worker.DEFAULT_MODEL)
+        cfg = {"delegation": {"model": "nvidia/Nemotron-3-Ultra-550b-a55b", "base_url": "https://other.example/v1"}}
+        self.assertEqual(worker.model_config(cfg)["model"], "nvidia/Nemotron-3-Ultra-550b-a55b")
 
     def test_proxy_setup_routes_kakeratta_and_search_through_the_proxy(self):
         # The OpenShell sandbox resolves names only through its proxy.
