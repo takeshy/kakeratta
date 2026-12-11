@@ -3,7 +3,7 @@ type: "Component"
 title: "Persona execution and memory"
 description: "Persona definitions, support through the direct built-in AI and infographics, routing, research budgets and capabilities, reviewed schedule changes, optional memory as grounded facts and records, schedules, background output language, and corrections."
 tags: ["persona", "skill", "support", "infographic", "markdown", "mermaid", "ultra", "routing", "answer", "budget", "workflow", "memory", "records", "schedule", "daily", "preview", "trial"]
-updated: "2026-12-06"
+updated: "2026-12-12"
 ---
 
 Persona definitions, support through the direct built-in AI and infographics, routing, research budgets and capabilities, reviewed schedule changes, optional memory as grounded facts and records, schedules, and corrections.
@@ -152,9 +152,9 @@ Check and correction APIs distinguish a trial after changing conditions from app
 ```mermaid
 flowchart TD
   Input[Entry, thread, facts and latest records] --> Depth[Local string match for depth]
-  Depth -->|ordinary, or no lookup tools| Answer[Answer model: read evidence or submit Answer]
+  Depth -->|same model for reads and answer| Answer[Answer model: read evidence or submit Answer]
   Answer -->|read| Answer
-  Depth -->|deep with lookup tools| Read[Middle model: read evidence or finish_read]
+  Depth -->|different models for reads and answer| Read[Middle model: read evidence or finish_read]
   Read -->|read| Read
   Read --> Final[High slot: submit Answer only]
   Final --> Phases
@@ -167,7 +167,7 @@ flowchart TD
 
 `composeAnswer` gathers evidence and composes the answer. When reads and the answer use the same model, it combines them: `submit_answer` is offered from the first request, alongside the dynamically available `read` tool. If the supplied thread and memory are sufficient, a spoken or silent answer needs one call; otherwise the same model reads evidence and then submits its answer.
 
-A deep or AlwaysUltra turn of a persona with lookup tools of its own (any read-only tool besides `timeline_search` and `schedules_list`, such as Web search, weather or the bundled specification) splits the two (`readModel`, `answerReads.model`). The read model is offered only `read` and `finish_read`; after `finish_read`, or when the read ceiling is reached, the answer model is offered only `submit_answer`. A response mixing reads with `finish_read` or an answer is refused. The answer stage gets its own correction allowance. A persona without lookup tools - the infographic, which works from the thread's already-read material - keeps the combined loop on its answer model - Super VL on Nebius for its AlwaysUltra default, Ultra for a deep request - so a turn that reads nothing is one call rather than a read-model call that would only finish reading. Both paths preserve the original messages and actual tool results. There is no `research_plan`, model-based depth judgment, or `finish_silent`. Schedule planning and memory remain separate.
+A deep or AlwaysUltra turn of a persona with lookup tools of its own (any read-only tool besides `timeline_search` and `schedules_list`, such as Web search, weather or the bundled specification) splits reads and answers when their models differ (`readModel`, `answerReads.model`). The read model is offered only `read` and `finish_read`; after `finish_read`, or when the read ceiling is reached, the answer model is offered only `submit_answer`. A response mixing reads with `finish_read` or an answer is refused. The answer stage gets its own correction allowance. A persona without lookup tools - the infographic, which works from the thread's already-read material - keeps the combined loop on its answer model (Super VL on standard Nebius for both AlwaysUltra and explicit deep requests) so a turn that reads nothing is one call rather than a read-model call that would only finish reading. Both paths preserve the original messages and actual tool results. There is no `research_plan`, model-based depth judgment, or `finish_silent`. Schedule planning and memory remain separate.
 
 | Turn | Reads | Final answer | Schedule phase |
 | --- | --- | --- | --- |
@@ -187,15 +187,15 @@ The standard Nebius endpoint runs routing and middle-slot jobs on Nemotron 3.5 S
 | Persona routing | Super VL | Router slot |
 | Research, ordinary answers, note keeping, schedule planning and review | Super VL | middle |
 | AlwaysUltra final answer | Super VL | high |
-| Explicit deep-request final answer | Super VL (Nemotron 3 Ultra until its 2026-12-21 retirement) | high |
+| Explicit deep-request final answer | Super VL | high |
 | Daily and monthly summaries, memory tidying | Super VL | middle |
 | Check-in answers, including AlwaysUltra | Super VL | ordinary depth rules |
 
-Nebius check-ins use the middle slot even when resuming after an external-agent ask. AlwaysUltra still increases the research budget. An AlwaysUltra answer on Nebius carries the `super` slot. Verification covers [per-provider selection](../../internal/persona/route_test.go) and [daily work including schedule review](../../internal/persona/daily_test.go).
+Nebius check-ins use the middle slot even when resuming after an external-agent ask. AlwaysUltra still increases the research budget. An explicit deep request carries the `ultra` slot in the timeline. AlwaysUltra alone carries the `super` slot. Both use Super VL, as verified by [model selection tests](../../internal/persona/model_selection_test.go). Verification covers [per-provider selection](../../internal/persona/route_test.go) and [daily work including schedule review](../../internal/persona/daily_test.go).
 
 `wantsDeep` lowercases only the current post's text and matches explicit substrings: `詳しく`, `詳細に`, `深掘り`, `深く考えて`, `具体的に説明`, `ちゃんと調べて`, `もう一度考えて`, `それって本当`, `in detail`, `more detail`, `deep dive`, or `think deeply`. Older thread messages, model output and inferred task complexity do not promote depth. Explicit internal deep requests still select the high slot, and AlwaysUltra `consideredModel`. This intentionally performs no semantic interpretation of negation or quotations. A complex request without a matching phrase stays ordinary.
 
-Ordinary turns start with 10 read calls and 2 Web searches; deep and AlwaysUltra turns start with 20 reads and 4 searches. Depth is fixed before the first model call, so budgets never expand mid-turn. Phase read budgets remain separate. An empty middle slot falls back to low; Ultra falls back from high to middle to low. Combined calls use `purpose=answer`. In a split turn the reads and `finish_read` use `purpose=research` and the answer `purpose=answer`. `round` counts normal tool rounds across both; a request retried after truncation stays in its round, and retry fields count malformed/truncated corrections. The workflow stores the effective `deep` flag. Daily and monthly check-ins skip this substring check because their input includes historical material; AlwaysUltra still applies.
+Ordinary turns start with 10 read calls and 2 Web searches; deep and AlwaysUltra turns start with 20 reads and 4 searches. Depth is fixed before the first model call, so budgets never expand mid-turn. Phase read budgets remain separate. An empty middle slot falls back to low. An explicit deep request uses the first available model in high, middle, low order. Combined calls use `purpose=answer`. In a split turn the reads and `finish_read` use `purpose=research` and the answer `purpose=answer`. `round` counts normal tool rounds across both; a request retried after truncation stays in its round, and retry fields count malformed/truncated corrections. The workflow stores the effective `deep` flag. Daily and monthly check-ins skip this substring check because their input includes historical material; AlwaysUltra still applies.
 
 When the provider reports `finish_reason: "length"`, answer composition rejects the incomplete response and retries from the current evidence context with an instruction to preserve key facts and sources while removing repetition. Truncated drafts and their tool calls do not accumulate in retry context. These retries use the existing three-attempt limit and do not increase the provider output allowance or reset evidence budgets. Exhaustion reports an output-limit failure instead of the generic missing-answer error. Verification: [answer_truncation_test.go](../../internal/persona/answer_truncation_test.go).
 

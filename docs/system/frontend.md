@@ -3,7 +3,7 @@ type: "Component"
 title: "Browser application and device state"
 description: "Localized landing page, frontend composition, Alexa linking consent, requests, live updates, the schedule overview and editing, reminder push notifications, smartphone installation prompts, profile names and photo avatars, direct AI provider selection, monthly persona AI costs and Web search counts, offline delivery, favorites, saved-entry search, speech input, read-aloud, and Gmail/Calendar review cards."
 tags: ["frontend", "ui", "api", "identity", "offline", "outbox", "speech", "browser", "push", "favorites", "profile", "avatar", "google-import"]
-updated: "2026-12-06"
+updated: "2026-12-12"
 ---
 
 Localized landing page, frontend composition, requests, live updates, the schedule overview and editing, reminder push notifications, profile names and photo avatars, direct AI provider selection, monthly persona AI costs and Web search counts, offline delivery, favorites, saved-entry search, speech input, read-aloud, and Gmail/Calendar review cards.

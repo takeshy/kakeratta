@@ -3,7 +3,7 @@ type: "Component"
 title: "API and persistent state"
 description: "Authentication including Alexa account linking, entry handling, timeline data, persistence, AI provider settings, profile and avatar validation, model usage logging and monthly cost accounting, schedule editing, reminder push delivery, favorites, search, and owner-reviewed Gmail and Calendar intake."
 tags: ["http", "auth", "entry", "capture", "timeline", "pagination", "store", "firestore", "settings", "llm", "usage", "search", "index", "push", "favorites", "profile", "avatar", "google-import"]
-updated: "2026-12-06"
+updated: "2026-12-12"
 ---
 
 Authentication, entry handling, timeline data, persistence, AI provider settings, profile and avatar validation, model usage logging and monthly cost accounting, schedule editing, reminder push delivery, favorites, search, and owner-reviewed Gmail and Calendar intake.
