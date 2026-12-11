@@ -176,7 +176,7 @@
             </table>
           </div>
           <h3 id="ja-ai">@ai に質問する</h3>
-          <p><code>@ai 最近いつ横浜から離れたっけ？</code> のように内蔵AIへ質問できます。過去の投稿・位置情報・日時を検索し、根拠の投稿を添えて答えます。担当メモ・予定・会話全体も参照でき、検索用APIキーがあればWeb検索も使えます。kakerattaの使い方や困りごとも <code>@ai</code> に聞けます。アプリの質問のときだけ関連する仕様を読みます。通常は Super VL、「詳しく」と頼むと Ultra を使います。スケジュール登録・メモ保存・メール送信などの外部操作はせず、会話はタイムラインに残ります。回答への返信で会話を続けられます。</p>
+          <p><code>@ai 最近いつ横浜から離れたっけ？</code> のように内蔵AIへ質問できます。過去の投稿・位置情報・日時を検索し、根拠の投稿を添えて答えます。担当メモ・予定・会話全体も参照でき、検索用APIキーがあればWeb検索も使えます。kakerattaの使い方や困りごとも <code>@ai</code> に聞けます。アプリの質問のときだけ関連する仕様を読みます。Super VL を使い、「詳しく」と頼むとより深く検討します。スケジュール登録・メモ保存・メール送信などの外部操作はせず、会話はタイムラインに残ります。回答への返信で会話を続けられます。</p>
           <p><code>@ai</code> は内蔵、<code>@agent</code> は外部です。入力欄の <code>@</code> 候補では「内蔵AI」をいつでも選べ、外部連携が有効で接続先がある場合は「外部エージェント」も選べます。外部が無効・未接続なら <code>@agent</code> の候補は出ません。<code>ai</code>・<code>agent</code> は予約名で、担当のID・名前・呼び名には使えません。</p>
           <h3>返す・直す・消す</h3>
           <div class="table-scroll">
@@ -246,7 +246,7 @@
               <thead><tr><th>名前</th><th>分野</th><th>受け取るもの</th></tr></thead>
               <tbody>
                 <tr><td><code>@tabe</code></td><td>食事</td><td>店、料理、飲み物、食事やメニューの写真、「何食べよう」</td></tr>
-                <tr><td><code>@infographic</code></td><td>図解</td><td>投稿・記事・画像・会話を図解にしてほしいという依頼。表示言語の図解（見出し・表・Mermaid の図）で返します。Web検索なし・記憶なし・最終回答はふだん Super VL、「詳しく」を付けると Ultra（新規利用時は有効）</td></tr>
+                <tr><td><code>@infographic</code></td><td>図解</td><td>投稿・記事・画像・会話を図解にしてほしいという依頼。表示言語の図解（見出し・表・Mermaid の図）で返します。Web検索なし・記憶なし・最終回答は Super VL、「詳しく」を付けるとより深く検討（新規利用時は有効）</td></tr>
                 <tr><td><code>@shiori</code></td><td>読書</td><td>電子書籍のキャプチャ、引用、書名と著者、読んだ感想</td></tr>
                 <tr><td><code>@sona</code></td><td>備え</td><td>外出前の持ち物、忘れ物、予定と天気を合わせた声かけ。繰り返す用事や一度きりの用の確認。新規利用時は有効</td></tr>
               </tbody>
@@ -824,19 +824,19 @@ mise exec -- go run ./tools/google-bridge/cmd/google-bridge</code></pre>
               <thead><tr><th>用途</th><th>モデル</th></tr></thead>
               <tbody>
                 <tr><td>担当への振り分け、調査、通常の回答と「常に熟考する」担当の回答、予定の計画とレビュー、記憶の記録・整理、チェックイン、毎日・毎月のまとめ</td><td>Nemotron 3.5 Super VL</td></tr>
-                <tr><td>深い回答が必要な依頼の最終回答</td><td>Nemotron Ultra</td></tr>
+                <tr><td>深い回答が必要な依頼の最終回答</td><td>Nemotron 3.5 Super VL</td></tr>
                 <tr><td>任意の音声入力整形</td><td>Nemotron 3.5 Lightning</td></tr>
                 <tr><td>画像の読み取り</td><td>GLM-5.3-Flash</td></tr>
-                <tr><td>担当案の作成・修正（AI と担当を作る、AIで修正、担当の提案）</td><td>Nemotron Ultra</td></tr>
+                <tr><td>担当案の作成・修正（AI と担当を作る、AIで修正、担当の提案）</td><td>Nemotron 3.5 Super VL</td></tr>
                 <tr><td>意味検索の Embedding（投稿の索引づくり、検索欄の意味検索、担当と <code>@ai</code> の過去のかけら検索）</td><td>Qwen3-Embedding-8B</td></tr>
               </tbody>
             </table>
           </div>
-          <p><strong>常に熟考する</strong> がオンの担当は、通常の依頼でも最終回答を Super VL で生成します。「詳しく」「ちゃんと調べて」などの言葉を含む依頼は、最終回答を Ultra で生成します。お礼やふつうの追加質問は、常に熟考がオフなら通常のモデルのままです。</p>
+          <p><strong>常に熟考する</strong> がオンの担当は、通常の依頼でも最終回答を Super VL で生成します。「詳しく」「ちゃんと調べて」などの言葉を含む依頼は、Super VL がより深く検討して最終回答を生成します。お礼やふつうの追加質問は、常に熟考がオフなら通常のモデルのままです。</p>
           <p>調査と予定の計画には Super VL を使います。1 回の回答で調べられる回数（読む・Web検索する）には上限があり、深い回答が必要な依頼や「常に熟考する」の担当では上限が広がります。設定されていない道具や、記憶を持たない担当の記憶検索は使いません。</p>
           <p>Embedding は、投稿や回答を検索の索引に加えるときと、意味で検索するたびに使います。単価が低く、金額のほとんどは Nemotron の呼び出しです。</p>
           <h3 id="ja-ai-model">@ai が使うモデル</h3>
-          <p><code>@ai</code> への質問は、ふだん Nemotron 3.5 Super VL で調べて答え、「詳しく」などの言葉があると Ultra で答えます。担当ごとの「常に熟考する」の設定には左右されません。金額は AI利用状況の「@ai」の行に入ります。</p>
+          <p><code>@ai</code> への質問は、ふだん Nemotron 3.5 Super VL で調べて答え、「詳しく」などの言葉があるとより深く検討して答えます。担当ごとの「常に熟考する」の設定には左右されません。金額は AI利用状況の「@ai」の行に入ります。</p>
           <h3 id="ja-openrouter">OpenRouter を使う</h3>
           <p><strong>設定 → モデル → AIプロバイダー → OpenRouter</strong> で API キーを入れて接続確認します。</p>
           <ul>
@@ -853,14 +853,14 @@ mise exec -- go run ./tools/google-bridge/cmd/google-bridge</code></pre>
           <p>金額は米ドルの概算です。OpenRouterはAPIが返した料金、Nebiusは記録時の公開単価を使い、Nebiusの割引・無料枠は反映しません。料金が分からない呼び出しは <strong>未算出</strong> と表示します。Web検索は失敗を含む実際のAPIリクエスト数で、検索料金や外部エージェント側のAI料金は含みません。記録開始後の利用だけが対象で、過去のログは取り込みません。記録がない月には、その旨を表示します。</p>
           <h3 id="ja-cost-drivers">費用が増える処理</h3>
           <ul>
-            <li><strong>深い回答</strong>：「詳しく」「ちゃんと調べて」などの依頼は、Super VL で何度も調べて Ultra で答えます。<strong>常に熟考する</strong> 担当は、「詳しく」がなくても Super VL で調べて答えます。どちらも通常の数倍かかります。</li>
+            <li><strong>深い回答</strong>：「詳しく」「ちゃんと調べて」などの依頼は、Super VL で何度も調べて、より深く検討して答えます。<strong>常に熟考する</strong> 担当は、「詳しく」がなくても Super VL で調べて答えます。どちらも通常の数倍かかります。</li>
             <li><strong>複数の担当</strong>：1つの投稿が複数の担当に届くと、担当ごとに回答と記録の処理が走ります。有効な担当が多いほど、振り分けの入力も長くなります。</li>
             <li><strong>Web検索</strong>：Tavily と OpenAI の検索結果は担当が回答に使います。Google 検索の回答は本人のタイムラインに直接表示します。Tavily の検索料金は別で、AI利用状況の金額には含みません（回数だけ表示します）。</li>
             <li><strong>記憶と履歴の量</strong>：担当は毎回、今の事実と最近の記録を読むので、記憶が育つほど1回の入力が増えます。</li>
             <li><strong>定期処理</strong>：毎日のチェックイン、今日のまとめ・今月のまとめ、予定による起床は、投稿とは別に動きます。</li>
           </ul>
           <h3 id="ja-cost">投稿1件あたりの費用の例</h3>
-          <p>通常の回答に旧モデルの Nemotron 3 Super を使っていた時点の実測例です。<strong>固定料金や今後の保証ではありません。</strong> 担当の数、記憶や履歴の量、文章の長さ、モデルの単価で変わります。</p>
+          <p>通常の回答に旧モデルの Nemotron 3 Super、深い回答に Nemotron 3 Ultra を使っていた時点の実測例です。<strong>固定料金や今後の保証ではありません。</strong> 担当の数、記憶や履歴の量、文章の長さ、モデルの単価で変わります。</p>
           <div class="table-scroll">
             <table>
               <thead><tr><th>投稿</th><th>動いた処理</th><th>金額（米ドル）</th></tr></thead>
@@ -1081,7 +1081,7 @@ mise exec -- go run ./tools/google-bridge/cmd/google-bridge</code></pre>
             </table>
           </div>
           <h3 id="en-ai">Ask @ai</h3>
-          <p>Try <code>@ai When did I last leave Yokohama?</code>. The built-in AI searches posts, locations and dates and cites supporting posts. It can also read persona notes, schedule lists and whole threads, and search the Web when a search API key is configured. Ask <code>@ai</code> about kakeratta too; it reads the relevant specification chapters only for app-help questions. It uses Super VL normally and Ultra when you ask “in detail.” It does not register schedules, save private notes or perform external actions such as sending email. The conversation stays on the timeline; reply to continue it.</p>
+          <p>Try <code>@ai When did I last leave Yokohama?</code>. The built-in AI searches posts, locations and dates and cites supporting posts. It can also read persona notes, schedule lists and whole threads, and search the Web when a search API key is configured. Ask <code>@ai</code> about kakeratta too; it reads the relevant specification chapters only for app-help questions. It uses Super VL and considers more deeply when you ask “in detail.” It does not register schedules, save private notes or perform external actions such as sending email. The conversation stays on the timeline; reply to continue it.</p>
           <p><code>@ai</code> is built-in; <code>@agent</code> is external. Type <code>@</code> to choose <strong>Built-in AI</strong> at any time. <strong>External agent</strong> is also offered when external integration is enabled and a connection is configured. Otherwise <code>@agent</code> has no suggestion. <code>ai</code> and <code>agent</code> are reserved and cannot be persona IDs, names or aliases.</p>
           <h3>Reply, fix, delete</h3>
           <div class="table-scroll">
@@ -1151,7 +1151,7 @@ mise exec -- go run ./tools/google-bridge/cmd/google-bridge</code></pre>
               <thead><tr><th>Name</th><th>Subject</th><th>What it receives</th></tr></thead>
               <tbody>
                 <tr><td><code>@tabe</code></td><td>food</td><td>Places, dishes, drinks, photos of meals and menus, “what should I eat”</td></tr>
-                <tr><td><code>@infographic</code></td><td>infographic</td><td>Requests to turn a post, article, image or conversation into a diagram. It answers with a diagram in the display language (headings, tables and Mermaid charts). No Web search, no memory; final answers use Super VL, or Ultra when the request says “in detail”. Active by default for new accounts</td></tr>
+                <tr><td><code>@infographic</code></td><td>infographic</td><td>Requests to turn a post, article, image or conversation into a diagram. It answers with a diagram in the display language (headings, tables and Mermaid charts). No Web search, no memory; final answers use Super VL, considered more deeply when the request says “in detail”. Active by default for new accounts</td></tr>
                 <tr><td><code>@shiori</code></td><td>reading</td><td>E-book captures, quoted passages, titles and authors, thoughts on a read</td></tr>
                 <tr><td><code>@sona</code></td><td>preparation</td><td>Belongings before leaving, past omissions, upcoming plans and forecasts. Gentle follow-ups on small chores. Active by default for new accounts</td></tr>
               </tbody>
@@ -1729,19 +1729,19 @@ mise exec -- go run ./tools/google-bridge/cmd/google-bridge</code></pre>
               <thead><tr><th>Job</th><th>Model</th></tr></thead>
               <tbody>
                 <tr><td>Persona routing, research, ordinary and Always think deeply answers, schedule planning and review, notes, check-ins, and daily and monthly summaries</td><td>Nemotron 3.5 Super VL</td></tr>
-                <tr><td>Final answers for deep requests</td><td>Nemotron Ultra</td></tr>
+                <tr><td>Final answers for deep requests</td><td>Nemotron 3.5 Super VL</td></tr>
                 <tr><td>Optional dictation polishing</td><td>Nemotron 3.5 Lightning</td></tr>
                 <tr><td>Reading images</td><td>GLM-5.3-Flash</td></tr>
-                <tr><td>Drafting and editing personas (Create a persona with AI, Edit with AI, persona suggestions)</td><td>Nemotron Ultra</td></tr>
+                <tr><td>Drafting and editing personas (Create a persona with AI, Edit with AI, persona suggestions)</td><td>Nemotron 3.5 Super VL</td></tr>
                 <tr><td>Embeddings for meaning search (indexing posts, meaning search in Search, past-fragment search by personas and <code>@ai</code>)</td><td>Qwen3-Embedding-8B</td></tr>
               </tbody>
             </table>
           </div>
-          <p>Personas with <strong>Always think deeply</strong> on use Super VL for final answers to ordinary requests too. A request containing words such as “in detail” or “deep dive” gets an Ultra final answer. Thanks and ordinary follow-ups use the normal model unless Always think deeply is on.</p>
+          <p>Personas with <strong>Always think deeply</strong> on use Super VL for final answers to ordinary requests too. A request containing words such as “in detail” or “deep dive” gets a final answer that Super VL considers more deeply. Thanks and ordinary follow-ups use the normal model unless Always think deeply is on.</p>
           <p>Research and schedule planning use Super VL. Each answer can only look things up (read or search the Web) a limited number of times; deep requests and personas with Always think deeply get a higher limit. Tools that are not set up, and memory searches for personas without memory, are not used.</p>
           <p>Embeddings are made when posts and answers are added to the search index and each time a search runs by meaning. They cost little; nearly all of the bill is Nemotron calls.</p>
           <h3 id="en-ai-model">Models @ai uses</h3>
-          <p>Questions to <code>@ai</code> are researched and answered on Nemotron 3.5 Super VL, or answered on Ultra when you ask “in detail.” Personas' Always think deeply setting does not affect it. Its cost appears on the @ai row of AI usage.</p>
+          <p>Questions to <code>@ai</code> are researched and answered on Nemotron 3.5 Super VL, with a deeper answer when you ask “in detail.” Personas' Always think deeply setting does not affect it. Its cost appears on the @ai row of AI usage.</p>
           <h3 id="en-openrouter">Using OpenRouter</h3>
           <p>Under <strong>Settings → Models → AI provider → OpenRouter</strong>, enter an API key and check the connection.</p>
           <ul>
@@ -1758,14 +1758,14 @@ mise exec -- go run ./tools/google-bridge/cmd/google-bridge</code></pre>
           <p>Costs are estimates in USD. OpenRouter uses API-reported costs; Nebius uses public rates at recording time, excluding discounts and free allowances. Calls without known pricing appear as <strong>Unpriced</strong>. Web searches count actual API requests, including failures; search charges and the external agent's own AI costs are excluded. Only usage since recording began is included, without importing historical logs. Months without records display an empty-state message.</p>
           <h3 id="en-cost-drivers">What raises the cost</h3>
           <ul>
-            <li><strong>Deep answers</strong>: requests like “in detail” research several times on Super VL and answer on Ultra. Personas with <strong>Always think deeply</strong> research and answer on Super VL even without “in detail”. Either costs several times an ordinary reply.</li>
+            <li><strong>Deep answers</strong>: requests like “in detail” research several times on Super VL and answer after deeper consideration. Personas with <strong>Always think deeply</strong> research and answer on Super VL even without “in detail”. Either costs several times an ordinary reply.</li>
             <li><strong>Several personas</strong>: a post that reaches several personas runs an answer and a record for each. More active personas also lengthen the routing input.</li>
             <li><strong>Web search</strong>: Tavily and OpenAI results are used by the answering persona. Google Search answers appear directly on the private timeline. Tavily's search fee is separate and not in the AI usage amount (only the count is shown).</li>
             <li><strong>Memory and history</strong>: each turn reads the current facts and recent records, so input grows as memory does.</li>
             <li><strong>Scheduled work</strong>: daily check-ins, the day's and month's summaries and scheduled wakes run apart from your posts.</li>
           </ul>
           <h3 id="en-cost">Cost per post, measured</h3>
-          <p>These examples were measured when ordinary replies used Nemotron 3 Super. <strong>They are not a fixed price or a guarantee.</strong> They vary with the number of personas, the amount of memory and history, text length and model prices.</p>
+          <p>These examples were measured when ordinary replies used Nemotron 3 Super and deep answers used Nemotron 3 Ultra. <strong>They are not a fixed price or a guarantee.</strong> They vary with the number of personas, the amount of memory and history, text length and model prices.</p>
           <div class="table-scroll">
             <table>
               <thead><tr><th>Post (measured in Japanese)</th><th>What ran</th><th>Cost (USD)</th></tr></thead>

@@ -3,11 +3,14 @@ package persona
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"net/url"
 	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/takeshy/kakeratta/internal/llm"
+	"github.com/takeshy/kakeratta/internal/store"
 	"github.com/takeshy/kakeratta/internal/timeline"
 )
 
@@ -165,6 +168,54 @@ func TestCheckInsIgnoreHistoricalDepthPhrases(t *testing.T) {
 			result := r.run(context.Background(), skill, []timeline.Entry{trigger}, trigger, false, false, tc.instructions, false, client, settings, r.registry(settings))
 			if result == nil || result.Model != tc.wantSlot || f.lastModelFor("インフォグラフィック") != tc.wantModel {
 				t.Fatalf("result=%+v model=%s", result, f.lastModelFor("インフォグラフィック"))
+			}
+		})
+	}
+}
+
+// On Nebius the high slot is Super VL since Nemotron 3 Ultra retired on
+// 2026-12-21. An AlwaysUltra answer there stays an ordinary `super` answer,
+// while an explicit deep request still carries the `ultra` slot (the 熟考 badge).
+func TestNebiusAlwaysUltraAnswerKeepsSuperSlot(t *testing.T) {
+	for _, tc := range []struct {
+		name, text, wantSlot string
+	}{
+		{"always", "これを図解して", "super"},
+		{"deep", "これを詳しく図解して", "ultra"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r, s, f := setup(t, nil, "infographic")
+			skill, _ := r.catalogue.Find(context.Background(), "infographic")
+			f.phaseReply = func(_, _ string, offered map[string]bool) string {
+				if offered["finish_read"] {
+					return "read_done"
+				}
+				return `{"text":"# 📊 図解\n要点です。","sources":[]}`
+			}
+			localClient, _ := r.clientOf()
+			endpoint, _ := url.Parse(localClient.BaseURL)
+			client := llm.New(store.NebiusBaseURL, "test")
+			client.HTTP.Transport = researchTransport(func(req *http.Request) (*http.Response, error) {
+				copy := req.Clone(req.Context())
+				u := *req.URL
+				u.Scheme, u.Host = endpoint.Scheme, endpoint.Host
+				copy.URL = &u
+				return http.DefaultTransport.RoundTrip(copy)
+			})
+			settings := s.Settings()
+			settings.MiddleModel, settings.HighModel = store.NemotronSuperVL, store.NemotronSuperVL
+			client.Observe = func(call llm.CallRecord) {
+				if call.Model != store.NemotronSuperVL {
+					t.Errorf("%s used %s, want Super VL", call.Purpose, call.Model)
+				}
+			}
+			trigger := post(t, s, tc.text)
+			entry := r.run(context.Background(), skill, []timeline.Entry{trigger}, trigger, true, false, "", false, client, settings, r.registry(settings))
+			if entry == nil {
+				t.Fatal("no answer")
+			}
+			if entry.Model != tc.wantSlot {
+				t.Fatalf("slot = %q, want %q", entry.Model, tc.wantSlot)
 			}
 		})
 	}

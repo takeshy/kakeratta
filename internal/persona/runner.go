@@ -760,7 +760,9 @@ func (r *Runner) run(ctx context.Context, skill Skill, thread []timeline.Entry, 
 		answerModel, slot = ultraModel(settings), "ultra"
 	case deep:
 		answerModel = consideredModel(client, settings)
-		if answerModel == ultraModel(settings) {
+		// On Nebius the considered answer is Super VL, which is also the high
+		// slot now that Ultra is retired; it stays an ordinary answer there.
+		if answerModel == ultraModel(settings) && !nebiusShipped(client, settings) {
 			slot = "ultra"
 		}
 	}

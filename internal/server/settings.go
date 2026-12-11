@@ -306,7 +306,7 @@ func (s *Server) getAbout(w http.ResponseWriter, r *http.Request) {
 			{"id": "openai", "label": "OpenAI", "endpoint": store.OpenAIBaseURL},
 			{"id": "gemini", "label": "Gemini", "endpoint": store.GeminiBaseURL},
 		},
-		"nemotron": map[string]string{"low": store.NemotronLightning, "middle": store.NemotronSuperVL, "high": store.NemotronUltra},
+		"nemotron": map[string]string{"low": store.NemotronLightning, "middle": store.NemotronSuperVL, "high": store.NemotronSuperVL},
 		// What the operator wired up, so the page can say what personas can reach.
 		"tools":      tools.New(s.tools).Names(),
 		"mcpServers": s.tools.MCP.Servers(),

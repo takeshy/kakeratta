@@ -535,9 +535,9 @@ export function createFeed({ getPersona: findPersona, getPersonas, getSettings =
     return el("details", { class: "read" }, el("summary", { text: summary }), body);
   }
 
-  // Ultra answers a reply that asked for a better or deeper answer, and the
-  // user should be able to see that it did. Super is the default and goes
-  // unmarked.
+  // A reply that asked for a better or deeper answer is answered in the high
+  // slot, and the user should be able to see that it was. The ordinary answer
+  // goes unmarked.
   // A remark planned by an external agent is marked too.
   // A post or reply the external agent was asked directly says whether it is
   // still waiting to be taken up or being worked on, until the agent replies,
@@ -675,7 +675,7 @@ export function createFeed({ getPersona: findPersona, getPersonas, getSettings =
   function drawModel(entry) {
     if (entry.model === "agent") return el("span", { class: "model-badge", label: "外部エージェント", i18nTitle: entry.kind === "post" ? "外部エージェントが書いた投稿です" : "外部エージェントが書いた回答です" });
     if (entry.model !== "ultra") return null;
-    return el("span", { class: "model-badge", text: "Ultra", i18nTitle: "より深い回答を求められたので Ultra で答えました" });
+    return el("span", { class: "model-badge", label: "熟考", i18nTitle: "より深い回答を求められたので、じっくり考えて答えました" });
   }
 
   function drawSaid(entry, post) {

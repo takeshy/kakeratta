@@ -61,7 +61,7 @@ func TestNebiusModelsAreShippedAndNotStored(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, got := range []Settings{s.ConfiguredSettings(), s.Settings()} {
-		if got.LowModel != NemotronLightning || got.MiddleModel != NemotronSuperVL || got.HighModel != NemotronUltra ||
+		if got.LowModel != NemotronLightning || got.MiddleModel != NemotronSuperVL || got.HighModel != NemotronSuperVL ||
 			got.VisionModel != NebiusVision || got.RouterModel != NemotronSuperVL {
 			t.Fatalf("Nebius models = %+v", got)
 		}

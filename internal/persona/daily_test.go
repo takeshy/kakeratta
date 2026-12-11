@@ -24,7 +24,7 @@ func TestNebiusDailyWorkUsesSuperVL(t *testing.T) {
 	}, "routine")
 	settings := s.Settings()
 	settings.MiddleModel = store.NemotronSuperVL
-	settings.HighModel = store.NemotronUltra
+	settings.HighModel = store.NemotronSuperVL
 	if err := s.SaveSettings(settings); err != nil {
 		t.Fatal(err)
 	}

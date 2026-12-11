@@ -10,7 +10,7 @@ NemoClaw / OpenShell での構成と検証結果は[統合・検証レポート]
 
 Hermes が時間内に取得しない（既定3分）、または取得後に回答が受理されない（既定15分）場合は、内蔵モデルがそのターンを引き取ります（フォールスルー）。待ち時間は「設定 → 外部連携」の接続先ごとの「接続情報と待ち時間」で、エージェントごとに変えられます。同じ画面の「外部エージェントを使う」をOFFにすると、外部エージェントからのMCP接続を拒否し（403）、担当ごとの設定を残したまま全員が内蔵モデルで考えます。一方、取得待ち時間のあいだ接続がなく自動で応答なしになった場合は、接続を受け付け続け、次の接続で元に戻ります。Hermes 自体のインストールと設定は別途必要です。
 
-Nebius の内蔵モデルへのフォールバックは Super VL を使い、明示的な deep 依頼の最終回答には Ultra を使います。内蔵調査のread schemaは各roundの検索残数と利用可能な道具に合わせて更新します。Hermes自身の調査loopと既存の `read_for_ask` インターフェースは維持し、内蔵schemaの変更はHermes自身の道具を制限しません。詳しくは[調査budgetの仕様](../system/personas.md#research-budgets-and-available-reads)を参照してください。
+Nebius の内蔵モデルへのフォールバックは Super VL を使い、明示的な deep 依頼の最終回答も high の枠（Super VL）で作ります。内蔵調査のread schemaは各roundの検索残数と利用可能な道具に合わせて更新します。Hermes自身の調査loopと既存の `read_for_ask` インターフェースは維持し、内蔵schemaの変更はHermes自身の道具を制限しません。詳しくは[調査budgetの仕様](../system/personas.md#research-budgets-and-available-reads)を参照してください。
 
 ## 複数のエージェントを切り替える
 
@@ -72,7 +72,7 @@ URLは**Hermesから到達できるkakerattaのURL**です。HermesのAPIサー�
 
 ### NemoClaw / OpenShell で運用する場合
 
-NVIDIA NemoClaw / OpenShell のサンドボックス配下で Hermes を運用する場合、設定管理・ポリシー合成・プロセス監視や自動起動など、サンドボックス環境特有の要件が存在します。親をNemotron 3.5 Super VL、委譲した子をNemotron 3 Ultraに分ける場合、OpenShell 0.0.116の共有 `inference.local` ではなく、モデル名を維持するProvider v2経由でToken Factoryへ接続します。親は依頼の受付と振り分けを担い、高難度の処理を子へ委譲します。
+NVIDIA NemoClaw / OpenShell のサンドボックス配下で Hermes を運用する場合、設定管理・ポリシー合成・プロセス監視や自動起動など、サンドボックス環境特有の要件が存在します。親と委譲した子をNemotron 3.5 Super VLで動かす場合（子は推論を high にします）、OpenShell 0.0.116の共有 `inference.local` ではなく、モデル名を維持するProvider v2経由でToken Factoryへ接続します。親は依頼の受付と振り分けを担い、高難度の処理を子へ委譲します。
 
 新しく構築する場合は、[`scripts/nemoclaw/setup-hermes.sh`](../../scripts/nemoclaw/README_ja.md#2-hermes-の構築setup-hermessh) がNemoClawの導入から、Provider v2、Web検索の通信許可、Hermesの設定、Skill・Wake Gate・cronまでを一度に行います。WSL環境で動かす場合は、ポート確認がハングするのを防ぐため `.wslconfig` で `networkingMode=nat` に設定してください。kakerattaで接続キーを再発行した場合は、`~/.config/nemoclaw/kakeratta-mcp.env` を更新したうえで、`nemohermes <sandbox> mcp remove kakeratta` を実行してからスクリプトを再実行して管理MCPの登録を更新します。
 
@@ -147,19 +147,19 @@ list_asks → claim_ask → コンテキスト解釈 → read_for_ask・自前�
 
 ### 直接依頼
 
-`@agent` は外部エージェント、`@ai` は内蔵AIへの呼び掛けです。外部が有効でも内蔵AIを選べます。内蔵AIも投稿・会話・担当メモ・予定を参照でき、検索用APIキーがあればWeb検索を使えます。外部エージェントの端末上のファイルは読めません。通常 Super VL、「詳しく」など深い回答を求めた場合は Ultra で検索・回答し、メモ保存・スケジュール登録・外部操作はしません。返信も内蔵AIとの会話を継続し、別の宛先を名指しすると切り替わります。[使い方](usage_ja.md#内蔵aiに直接質問する)も参照してください。
+`@agent` は外部エージェント、`@ai` は内蔵AIへの呼び掛けです。外部が有効でも内蔵AIを選べます。内蔵AIも投稿・会話・担当メモ・予定を参照でき、検索用APIキーがあればWeb検索を使えます。外部エージェントの端末上のファイルは読めません。通常 Super VL、「詳しく」など深い回答を求めた場合は high の枠で検索・回答し、メモ保存・スケジュール登録・外部操作はしません。返信も内蔵AIとの会話を継続し、別の宛先を名指しすると切り替わります。[使い方](usage_ja.md#内蔵aiに直接質問する)も参照してください。
 
 `@外部エージェント`・`@エージェント`・`@agent`（大文字・小文字、全角・半角は区別しません）で外部エージェント自身を名指しした投稿は、担当ではなく使用中の接続のエージェントに届きます。接続名では呼び出せませんが、エージェントの返信はユーザーにも担当にも接続名で表示されます。これらの呼び名は予約語で、担当には付けられません。振り分け・プランニング・記憶は行いません。外部エージェントの返信への返信、または名指しで始めた会話の中で自分の発言やアプリの通知に返信したものは、次の依頼になります。その返信で担当を名指しした場合は、その担当が答えます。専用のON/OFF設定はなく、名指ししなければ使われません。外部エージェントがOFFのときや接続がないときに名指しした投稿は、担当にも振り分けず、kakeratta が理由を返信します。外部が無効のあいだは、会話を続ける返信にも利用できない理由を返します。
 
-`list_asks` は開いている依頼を `requests` に載せます。Wake Gate は保留中の直接依頼を配布済みの直接依頼ワーカーに渡します（ワーカーが取得したまま終えられなかった依頼も渡し、同じ `claimId` で再開します。ワーカーは同時に1つだけ動きます）。ワーカーは `claim_request`（`requestId`・安定した `claimId`）で取得して `replyBy`（取得から2時間）とスレッド全体を受け取り、ワーカーの道具（既定は読み取り専用）を持つ通常の Hermes エージェントとして Ultra を1回実行し、その最終応答を `reply_request`（`requestId`・`claimId`・`text`）で1回返信します。親モデルは直接依頼では起動しません。返信は話者 `agent` として依頼の下に表示されます。ワーカーは `get_timeline`・`get_thread`・`search_timeline`・`list_schedules`・記憶の参照ツール（いずれも読み取り専用）で kakeratta を読めます。依頼の仕組みには `comment_on_entry`（ほかの投稿の下への返信）もあります。この返信で担当は起きません。ユーザーがそれに返信すると、外部エージェントへの次の依頼になります。`claimBy`（依頼から2時間）までに取得されない、または `replyBy`（取得から2時間）までに返信がない依頼は、kakeratta の通知をスレッドに残します。内蔵モデルへのフォールスルーはありません。取得後に期限を過ぎた依頼は1日のあいだ期限切れとして残し、操作実行などのあとで遅れて届いた返信も投稿します。未取得の依頼を編集すると、その依頼が更新されます。取得済みの依頼を編集した場合は新しい依頼を作らず、「処理中のため編集は反映されません。返信で伝えてください。」と返信します。外部エージェントをOFFにするか接続を変えると、開いている依頼は通知付きで取り下げます。タイムラインでは依頼中・処理中の投稿に表示が付きます。エージェントの返信と、依頼が受け取られなかった通知はプッシュ通知します。依頼ごとに、表示の横の🔔で通知しないように切り替えられます。
+`list_asks` は開いている依頼を `requests` に載せます。Wake Gate は保留中の直接依頼を配布済みの直接依頼ワーカーに渡します（ワーカーが取得したまま終えられなかった依頼も渡し、同じ `claimId` で再開します。ワーカーは同時に1つだけ動きます）。ワーカーは `claim_request`（`requestId`・安定した `claimId`）で取得して `replyBy`（取得から2時間）とスレッド全体を受け取り、ワーカーの道具（既定は読み取り専用）を持つ通常の Hermes エージェントとしてワーカーのモデル（既定は Super VL）を1回実行し、その最終応答を `reply_request`（`requestId`・`claimId`・`text`）で1回返信します。親モデルは直接依頼では起動しません。返信は話者 `agent` として依頼の下に表示されます。ワーカーは `get_timeline`・`get_thread`・`search_timeline`・`list_schedules`・記憶の参照ツール（いずれも読み取り専用）で kakeratta を読めます。依頼の仕組みには `comment_on_entry`（ほかの投稿の下への返信）もあります。この返信で担当は起きません。ユーザーがそれに返信すると、外部エージェントへの次の依頼になります。`claimBy`（依頼から2時間）までに取得されない、または `replyBy`（取得から2時間）までに返信がない依頼は、kakeratta の通知をスレッドに残します。内蔵モデルへのフォールスルーはありません。取得後に期限を過ぎた依頼は1日のあいだ期限切れとして残し、操作実行などのあとで遅れて届いた返信も投稿します。未取得の依頼を編集すると、その依頼が更新されます。取得済みの依頼を編集した場合は新しい依頼を作らず、「処理中のため編集は反映されません。返信で伝えてください。」と返信します。外部エージェントをOFFにするか接続を変えると、開いている依頼は通知付きで取り下げます。タイムラインでは依頼中・処理中の投稿に表示が付きます。エージェントの返信と、依頼が受け取られなかった通知はプッシュ通知します。依頼ごとに、表示の横の🔔で通知しないように切り替えられます。
 
 #### 直接依頼ワーカーの設定
 
-ワーカーは専用の Hermes home（`~/.hermes/kakeratta/hermes-home`）で Ultra を動かします。この home は、処理のたびに `config.yaml` から作り直されます。モデル・プロバイダー・接続先・キーの参照は `kakeratta_worker` セクションがあればそこから、なければ `delegation` から取ります。親の `model`（Super VL）は使いません。接続先（`base_url`）は書いたとおりに使います。NemoClaw / OpenShell では、Token Factory を Provider v2 経由で直接指定してください。`https://inference.local/v1` にすると、OpenShell がモデルをゲートウェイのもの（Super VL）に置き換えます。追加の設定がなければ、エージェントの道具は読み取り専用です（Web 検索・取得、kakeratta の読み取り専用 MCP、ホーム配下のローカルファイルの読み取り。ドットファイルや秘密情報らしい名前は読めません）。
+ワーカーは専用の Hermes home（`~/.hermes/kakeratta/hermes-home`）でワーカーのモデル（既定は Super VL）を動かします。この home は、処理のたびに `config.yaml` から作り直されます。モデル・プロバイダー・接続先・キーの参照は `kakeratta_worker` セクションがあればそこから、なければ `delegation` から取ります。親の `model`（Super VL）は使いません。接続先（`base_url`）は書いたとおりに使います。NemoClaw / OpenShell では、Token Factory を Provider v2 経由で直接指定してください。`https://inference.local/v1` にすると、OpenShell がモデルをゲートウェイのもの（Super VL）に置き換えます。追加の設定がなければ、エージェントの道具は読み取り専用です（Web 検索・取得、kakeratta の読み取り専用 MCP、ホーム配下のローカルファイルの読み取り。ドットファイルや秘密情報らしい名前は読めません）。
 
 ```yaml
 kakeratta_worker:            # 省略可。なければ delegation を使う
-  model: nvidia/Nemotron-3-Ultra-550b-a55b
+  model: nvidia/Nemotron-3.5-Super-VL   # 2026-12-21に廃止された Nemotron 3 Ultra は Super VL として扱います
   provider: custom
   base_url: https://api.tokenfactory.nebius.com/v1
   api_key: ${TOKENFACTORY_API_KEY}
@@ -208,7 +208,7 @@ ask を出す前に、外部エージェントの接続状態を確認します�
 
 - **未処理 ask がない場合**: `{"wakeAgent": false}` を返し、LLM を一切起動せずに即時終了します（アイドル tick 約 0.06 秒、LLM 呼び出し 0 回）。また、`agent.max_turns` は安全な 15 に維持されます。
 - **通常の未処理 ask（persona ask）がある場合**: 同じ tick で配布済みのワーカー（[direct_request_worker.py](../../frontend/public/integrations/hermes/kakeratta/scripts/direct_request_worker.py)）がコードで処理します（`claim_ask` → `read_for_ask` と `web` ツールセットのみ（`claim_ask` や `submit_answer` 等のライフサイクル MCP ツールは除外）で `nvidia/Nemotron-3.5-Super-VL` を1回実行 → `submit_answer`、失敗時は即座に `release_ask`）。Cron 親セッションは起動せず `{"wakeAgent": false}` で終了します。
-- **直接依頼（direct request）がある場合**: 同じ tick で配布済みの [直接依頼ワーカー](../../frontend/public/integrations/hermes/kakeratta/scripts/direct_request_worker.py) が処理します（取得 → ワーカーの道具を持つ Ultra を1回実行 → 最終応答を返信）。親モデルは起動せず `{"wakeAgent": false}` で終了します。
+- **直接依頼（direct request）がある場合**: 同じ tick で配布済みの [直接依頼ワーカー](../../frontend/public/integrations/hermes/kakeratta/scripts/direct_request_worker.py) が処理します（取得 → ワーカーのモデルと道具で1回実行 → 最終応答を返信）。親モデルは起動せず `{"wakeAgent": false}` で終了します。
 
 既存ジョブへ追加・変更する場合は `hermes cron edit <job_id> --script check_kakeratta_gate.py` を使います。
 

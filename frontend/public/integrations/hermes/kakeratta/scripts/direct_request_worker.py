@@ -5,7 +5,7 @@ The Wake Gate (check_kakeratta_gate.py) hands open direct requests
 (`list_asks.requests`) and open persona asks (`list_asks.asks`) to this worker
 instead of waking the Nemotron Super cron parent.
 
-* Direct requests (`@agent`): claims in code (`claim_request`), runs one Ultra
+* Direct requests (`@agent`): claims in code (`claim_request`), runs one child-model
   `hermes chat` session with the worker's read-only/configured tools, and posts
   the final response in code (`reply_request`).
 * Persona asks: claims in code (`claim_ask`), runs one Super VL `hermes chat`
@@ -31,10 +31,13 @@ from datetime import datetime, timezone
 import urllib.request
 import urllib.error
 
-WORKER_VERSION = "18"
+WORKER_VERSION = "19"
 
 # --- defaults -------------------------------------------------------------
-DEFAULT_MODEL = "nvidia/Nemotron-3-Ultra-550b-a55b"
+DEFAULT_MODEL = "nvidia/Nemotron-3.5-Super-VL"
+# Token Factory retired Ultra from serverless on 2026-12-21 and names Super VL
+# as its replacement; configs written before then still pin it.
+LEGACY_ULTRA = "nvidia/nemotron-3-ultra-550b-a55b"
 DEFAULT_REASONING = "high"
 MAX_RESUMES = 2              # later ticks that may resume an interrupted claimed request
 MAX_TURNS = 15               # tool-calling iterations in the direct-request run
@@ -162,10 +165,10 @@ def resolve_env(value):
 
 
 def model_config(cfg):
-    """The Ultra run settings, from config.yaml.
+    """The direct-request run settings, from config.yaml.
 
     Prefers a dedicated `kakeratta_worker` section, then Hermes's `delegation`
-    section (already pinned to Ultra over Provider v2). The parent's `model`
+    section (pinned to Token Factory over Provider v2). The parent's `model`
     section is never used: it names Super, which must not handle direct
     requests.
     """
@@ -179,15 +182,19 @@ def model_config(cfg):
         section = {}
     reasoning = section.get("reasoning_effort", section.get("reasoning", DEFAULT_REASONING))
     # A configured endpoint is kept as is: Token Factory over Provider v2 is
-    # how Ultra is reached by name. OpenShell's inference.local substitutes the
+    # how the model is reached by name. OpenShell's inference.local substitutes the
     # gateway's model (Super), so it is only the fallback when none is set.
     # NemoClaw bakes NEMOCLAW_INFERENCE_BASE_URL into the sandbox image for the
     # parent, so it must not override the section either.
     base_url = (section.get("base_url")
                 or os.environ.get("NEMOCLAW_INFERENCE_BASE_URL")
                 or "https://inference.local/v1")
+    model = section.get("model") or DEFAULT_MODEL
+    if (str(model).lower() == LEGACY_ULTRA
+            and str(base_url).rstrip("/") == "https://api.tokenfactory.nebius.com/v1"):
+        model = DEFAULT_MODEL
     return {
-        "model": section.get("model") or DEFAULT_MODEL,
+        "model": model,
         "provider": section.get("provider") or "custom",
         "base_url": base_url,
         "api_key_ref": section.get("api_key"),
@@ -210,7 +217,7 @@ def prepare_worker_home(home: Path, main_cfg, cfg, url, headers, parent: Path = 
     """Write the worker's own Hermes home and return it.
 
     Model calls go through the Hermes CLI with this home, never straight to
-    the provider. Its config.yaml carries Ultra with the output cap, the
+    the provider. Its config.yaml carries the child model with the output cap, the
     parent's provider settings (credentials stay `${VAR}` references), and
     the kakeratta MCP server restricted to READONLY_MCP_TOOLS, and this
     script's read-only file server (`files`) over the readable roots, plus the
@@ -691,7 +698,7 @@ def _is_english(context):
 
 
 def run_agent(cfg, context, request_id, home):
-    """Run Ultra once as a Hermes agent; returns the reply text."""
+    """Run the child model once as a Hermes agent; returns the reply text."""
     text, session = hermes_run(cfg, _agent_prompt(context), cfg["toolsets"], cfg["max_turns"], "agent")
     reply = clean_response(text)
     audit(home, request_id, "agent_run", {"session": session, "reply_chars": len(reply)})
@@ -1040,7 +1047,7 @@ LEGACY_PARENT_SUPER = "nvidia/nemotron-3-super-120b-a12b"
 def persona_model_config(main_cfg):
     """Upgrade the legacy Token Factory Super in generated persona homes.
 
-    Respect deliberate model/provider choices; Ultra direct requests use the
+    Respect deliberate model/provider choices; direct requests use the
     separate model_config path and are unaffected.
     """
     model = copy.deepcopy((main_cfg or {}).get("model") or {})

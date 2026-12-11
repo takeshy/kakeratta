@@ -84,13 +84,13 @@ func TestNebiusAssignsEachJobItsModel(t *testing.T) {
 		{"Nebius", llm.New(store.NebiusBaseURL+"/", ""), store.NemotronSuperVL,
 			want{store.NemotronSuperVL, store.NemotronSuperVL}},
 		{"OpenRouter", llm.NewOpenRouter(store.OpenRouterBaseURL, "key"), store.OpenRouterMiddle,
-			want{store.OpenRouterMiddle, store.NemotronUltra}},
+			want{store.OpenRouterMiddle, store.NemotronSuperVL}},
 		{"custom endpoint", llm.New("https://custom.example/v1", ""), store.NemotronSuperVL,
-			want{store.NemotronSuperVL, store.NemotronUltra}},
+			want{store.NemotronSuperVL, store.NemotronSuperVL}},
 		{"chosen middle", llm.New(store.NebiusBaseURL, ""), "custom-middle",
-			want{"custom-middle", store.NemotronUltra}},
+			want{"custom-middle", store.NemotronSuperVL}},
 	} {
-		settings := store.Settings{MiddleModel: tc.middle, HighModel: store.NemotronUltra, LowModel: store.NemotronLightning}
+		settings := store.Settings{MiddleModel: tc.middle, HighModel: store.NemotronSuperVL, LowModel: store.NemotronLightning}
 		got := want{personaModel(settings), consideredModel(tc.client, settings)}
 		if got != tc.want {
 			t.Fatalf("%s: models = %+v, want %+v", tc.name, got, tc.want)

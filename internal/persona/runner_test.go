@@ -683,7 +683,7 @@ func TestAReplyAskingForMoreIsAnsweredOnUltra(t *testing.T) {
 		want     string
 		slot     string
 	}{
-		{"詳しく", true, store.NemotronUltra, "ultra"},
+		{"詳しく", true, store.NemotronSuperVL, "ultra"},
 		{"ありがとう", false, store.NemotronSuperVL, "super"},
 	} {
 		t.Run(tc.reply, func(t *testing.T) {
@@ -810,7 +810,7 @@ func TestAnUltraReplyRunsThePersonaOnce(t *testing.T) {
 				t.Fatal("tabe was not asked")
 			}
 			for _, model := range models {
-				if model != store.NemotronUltra {
+				if model != store.NemotronSuperVL {
 					t.Fatalf("tabe answered on %v, want Ultra only", models)
 				}
 			}
@@ -1553,7 +1553,7 @@ func TestAnUltraTurnMayReadTwentyTimes(t *testing.T) {
 	if len(stub.prompts) < 2 || !strings.Contains(stub.prompts[1], "read は残り 19 回") {
 		t.Fatal("deep budget did not retain the spent first read")
 	}
-	if got := stub.lastModelFor("tabe"); got != store.NemotronUltra {
+	if got := stub.lastModelFor("tabe"); got != store.NemotronSuperVL {
 		t.Fatalf("model = %q, want Ultra", got)
 	}
 	if prompt := stub.promptFor("tabe"); !strings.Contains(prompt, "read は残り 20 回") {

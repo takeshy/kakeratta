@@ -161,8 +161,7 @@ The default model configuration is:
 | Model | Role |
 | --- | --- |
 | **Nemotron 3.5 Lightning** | Optional dictation polishing |
-| **Nemotron 3.5 Super VL 120B A12B** | Persona routing, research, ordinary and Always think deeply answers, schedule planning and review, notes, check-ins, and daily and monthly summaries |
-| **Nemotron 3 Ultra 550B A55B** | Answers for deep requests (such as "in detail") |
+| **Nemotron 3.5 Super VL 120B A12B** | Persona routing, research, ordinary, Always think deeply and deep-request (such as "in detail") answers, persona drafting, schedule planning and review, notes, check-ins, and daily and monthly summaries |
 | **GLM-5.3-Flash** | Reading attached screenshots and photos, once per post |
 | **Qwen3-Embedding-8B** | Embeddings for meaning search over past fragments |
 

@@ -344,8 +344,9 @@ func (s *Server) savePersonaDraft(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, added{Skill: saved, Active: s.activatePersona(saved.ID) == nil})
 }
 
-// personaBuilderModel writes the conditions routing depends on, so it remains
-// Ultra even though routing itself runs on Super or the optional Jev service.
+// personaBuilderModel writes the conditions routing depends on. It used
+// Nemotron 3 Ultra until Token Factory retired it on 2026-12-21; Super VL is
+// Nebius's named replacement.
 func personaBuilderModel() string {
-	return store.NemotronUltra
+	return store.NemotronSuperVL
 }

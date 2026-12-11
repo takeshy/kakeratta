@@ -273,7 +273,8 @@ offered `submit_answer` from the first request, alongside the available
 single call; otherwise it reads and then answers in the same loop.
 
 **Deep and AlwaysUltra turns read on one model and answer on a larger one** -
-on Nebius, a deep request reads on Super VL and answers on Ultra, and
+on Nebius, a deep request reads and answers on Super VL (the high slot since
+Nemotron 3 Ultra retired on 2026-12-21, so this is one loop there), and
 AlwaysUltra reads and answers on Super VL in one loop -
 for a persona with lookup tools of its own (Web search, weather, the bundled
 specification and the like). The read model is offered only `read` and
@@ -285,13 +286,13 @@ a call that would only finish reading. The schedule phase and its review use
 Super VL on Nebius.
 
 **Always think deeply** (`alwaysUltra`) makes every turn deep: the deeper read
-budget and a considered answer - Super VL on Nebius, Ultra elsewhere. It does not change external delegation; Ultra is
+budget and a considered answer - Super VL on Nebius, the high-slot model elsewhere. It does not change external delegation; that model is
 used when the built-in planner takes over. Infographic ships with this on.
 Other personas default to off.
 
 **Each remark records its model slot** (`model: "super"`, `"ultra"`, or `"agent"`
 for an external answer; nothing for a turn that failed). These are role labels,
-not provider model IDs. The timeline marks an answer on the high model with an Ultra badge beside
+not provider model IDs. The timeline marks an answer on the high model with a Deep (熟考) badge beside
 the time.
 
 ```text
@@ -301,7 +302,8 @@ post / reply
 selected recipients run in parallel
  ↓ depth from explicit phrases in the post (no model call)
  ↓ ordinary: Super VL reads and submits the answer in one loop
- ↓ deep: Super VL reads → finish_read → Ultra submits the answer
+ ↓ deep: Super VL reads → finish_read → the high slot submits the answer
+   (one loop on Nebius, where the high slot is also Super VL)
  ↓ alwaysUltra: Super VL reads and submits the answer in one loop
    (a persona without lookup tools reads and answers on the answer model)
  ↓ schedule phase on Super VL only when the answer asks for one
@@ -407,7 +409,7 @@ thread is included in full.
    writes nothing, so the app just does it and hands the results back.
 2. **Answer.** Ordinary turns read and answer in the same loop on Super VL; a
    deep turn of a persona with lookup tools reads on Super VL and hands its reads,
-   with the whole conversation and tool results, to Ultra, which is offered
+   with the whole conversation and tool results, to the high slot, which is offered
    only `submit_answer`. The persona hands in `{text, sources, unrelated,
    schedule}`: `schedule` says whether a schedule must be created, changed or cancelled. Its prompt holds no note format, memory layout or
    change schema, and it is not told to keep notes. It is told what the later
@@ -533,8 +535,7 @@ sending all work to one large model.
 
 | Model                      | Role                                                                  |
 | -------------------------- | --------------------------------------------------------------------- |
-| **Nemotron 3.5 Super VL**  | Persona routing, research, ordinary and Always think deeply answers, schedule planning and review, notes, check-ins, and daily and monthly summaries |
-| **Nemotron 3 Ultra**       | Answers for deep requests (reads too, for a persona without lookup tools such as the infographic), plus persona drafting |
+| **Nemotron 3.5 Super VL**  | Persona routing, research, ordinary, Always think deeply and deep-request answers, persona drafting, schedule planning and review, notes, check-ins, and daily and monthly summaries (it replaced Nemotron 3 Ultra, retired on 2026-12-21) |
 | **Nemotron 3.5 Lightning** | Optional dictation polishing |
 | **GLM-5.3-Flash**          | Reading screenshots and photos, once per post                         |
 | **Qwen3-Embedding-8B**     | Meaning search over past fragments                                    |
@@ -550,7 +551,7 @@ split, a post answered by one persona cost about 0.4-0.55 yen. See
 [What was hard about the AI](ai-lessons.md#14-a-newer-model-thought-far-more-and-a-smaller-one-never-stopped).
 
 The settings keep three slots — `lowModel` (Lightning), `middleModel` (Super VL)
-and `highModel` (Ultra). On Nebius' own endpoint they are always the shipped
+and `highModel` (Super VL; Ultra until its 2026-12-21 retirement). On Nebius' own endpoint they are always the shipped
 models and are not saved; on other endpoints any OpenAI-compatible model name
 can go in each.
 
@@ -646,7 +647,7 @@ over time, up to 200 characters each and 4,000 together. There is no separate
 prose summary.
 
 Memory is not split by subject: when a subject of its own builds up, the
-persona suggests a new persona for it instead. **Create it** has Ultra draft
+persona suggests a new persona for it instead. **Create it** has the high slot draft
 the persona and pick the facts and records that belong to it; they move word
 for word, and the original persona's condition gains one sentence leaving the
 subject out, so such posts are routed to the new persona alone.
@@ -830,7 +831,7 @@ sona (preparation, weather and small follow-ups), and infographic (Markdown diag
 sona, support and infographic are active by default in new workspaces; saved
 activation choices are preserved. More can be
 added from the UI, written by hand or drafted with the persona builder
-(Nemotron 3 Ultra).
+(Nemotron 3.5 Super VL).
 
 ```json
 {
@@ -861,7 +862,7 @@ and external-agent planning remain available. The UI hides memory and check-in
 controls. Read-only memoryless turns also skip post-answer schedule planning
 and review calls. See [optional persona memory](../system/personas.md#optional-persona-memory).
 
-Infographic defaults to `alwaysUltra: true` - Super VL on Nebius, or Ultra when the
+Infographic defaults to `alwaysUltra: true` - Super VL on Nebius, including when the
 post asks "in detail" - and submits Markdown with emoji,
 headings, lists, tables and Mermaid flowcharts or sequence diagrams. It declares
 no Web search tool and does not generate HTML, CSS or SVG. It uses expanded URL articles, interpreted image contents
@@ -1364,8 +1365,8 @@ be created from the UI.
 
 Enter a Nebius Token Factory API key in Settings.
 
-Lightning, Super VL, and Ultra are configured for the low, middle, and high model
-slots by default.
+Lightning is configured for the low model slot, and Super VL for the middle
+and high slots, by default.
 
 Other development commands include:
 
@@ -1562,14 +1563,14 @@ an ask.
 @agent post (or a reply to the agent)
 -> saved in requests (pending, claimBy two hours later)
 -> Wake Gate: list_asks -> direct-request worker (not the parent model)
--> worker: claim_request -> one Ultra Hermes agent run with the worker's tools
+-> worker: claim_request -> one Super VL Hermes agent run with the worker's tools
    -> reply_request with the run's final response
 -> the reply is posted in the conversation, the request ends
 ```
 
 * **Handled by the worker**: the Wake Gate runs the distributed
   `direct_request_worker.py` for each pending request and wakes the parent
-  model only for persona asks. The worker claims in code, runs Ultra once
+  model only for persona asks. The worker claims in code, runs Super VL once
   as an ordinary Hermes agent with the worker's tools (read-only by default;
   action tools are added through Hermes configuration), and replies with the
   agent's final response. There is no review step.
@@ -1630,8 +1631,9 @@ Factory.
 
 Hermes-4-405B, Nemotron 3.5 Lightning, and Nemotron 3 Super were tested during
 development. Super was used after Lightning produced unreliable multistep
-tool calls. The current planner model recorded in the integration report is
-Nemotron 3 Ultra; its planner performance has not been measured against the
+tool calls. The planner model recorded in the integration report is
+Nemotron 3 Ultra, which retired on 2026-12-21 and was replaced by Nemotron 3.5
+Super VL; its planner performance has not been measured against the
 other models in a controlled comparison.
 
 The sandboxed Hermes instance successfully connected to:
@@ -1703,7 +1705,7 @@ will ask whether to keep a record of something the user said.
 
 The most capable model is not automatically the best model for a frequent,
 narrow task. Smaller models can reduce both inference cost and response time.
-Model selection therefore considers speed as well as cost and accuracy. Depth is chosen by explicit phrases rather than a classification request, and even a deep turn reads on Super VL and spends Ultra only on the answer.
+Model selection therefore considers speed as well as cost and accuracy. Depth is chosen by explicit phrases rather than a classification request, and even a deep turn reads on Super VL and uses the high slot only for the answer.
 
 The routing redesign is the clearest example.
 

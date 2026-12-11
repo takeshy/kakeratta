@@ -3,7 +3,7 @@
 # NemoClaw / OpenShell 上に kakeratta 用の Hermes を構築する
 # ==============================================================================
 # 親（担当の回答）は Super-VL を OpenShell の inference.local で、子（@agent と
-# delegation）は Ultra を Provider v2 経由の Token Factory 直結で動かします。
+# delegation）は Super-VL を Provider v2 経由の Token Factory 直結で動かします。
 # 何度実行しても同じ状態に収束します。
 #
 # 必要なもの:
@@ -36,7 +36,8 @@ KAKERATTA_MCP_ENV="${KAKERATTA_MCP_ENV:-$HOME/.config/nemoclaw/kakeratta-mcp.env
 
 TOKENFACTORY_URL="https://api.tokenfactory.nebius.com/v1"
 PARENT_MODEL="nvidia/Nemotron-3.5-Super-VL"
-ULTRA_MODEL="nvidia/Nemotron-3-Ultra-550b-a55b"
+# 子（直接依頼・delegation）。Ultra は 2026-12-21 に Token Factory のサーバーレスから廃止。
+CHILD_MODEL="nvidia/Nemotron-3.5-Super-VL"
 PROVIDER_NAME="tokenfactory-v2"
 # Hermes が鍵なしで使う Web 検索。OpenShell のプロキシを通すので許可が要る。
 SEARCH_HOSTS=(mcp.exa.ai search.parallel.ai api.firecrawl.dev api.keenable.ai)
@@ -105,7 +106,7 @@ else
 fi
 nemohermes "$SANDBOX" status >/dev/null 2>&1 || die "サンドボックス $SANDBOX が動いていません"
 
-# --- 3. Provider v2（Ultra をモデル名のまま Token Factory へ）-----------------
+# --- 3. Provider v2（子のモデルをモデル名のまま Token Factory へ）-----------
 log "Provider v2 を設定"
 # サンドボックス単位の設定では Provider の通信許可がポリシーに入らない。
 openshell settings set -g "$GATEWAY" --global --yes --key providers_v2_enabled --value true >/dev/null
@@ -181,7 +182,7 @@ with os.fdopen(fd, "w") as f:
     yaml.safe_dump(cfg, f, sort_keys=False, allow_unicode=True)
 os.chmod(tmp, st.st_mode & 0o777)
 os.replace(tmp, path)
-' "$TOKENFACTORY_URL" "$ULTRA_MODEL"
+' "$TOKENFACTORY_URL" "$CHILD_MODEL"
 
 # --- 6. Skill・Wake Gate・ワーカーと cron -------------------------------------
 log "Skill と Wake Gate を配置"
@@ -202,8 +203,8 @@ import json, os, sys, urllib.request
 req = urllib.request.Request(sys.argv[1] + "/chat/completions",
     data=json.dumps({"model": sys.argv[2], "messages": [{"role": "user", "content": "Reply with exactly: pong"}], "max_tokens": 400}).encode(),
     headers={"Authorization": "Bearer " + os.environ["TOKENFACTORY_API_KEY"], "Content-Type": "application/json"})
-print("  Ultra via Provider v2:", json.load(urllib.request.urlopen(req, timeout=120)).get("model"))
-' "$TOKENFACTORY_URL" "$ULTRA_MODEL"
+print("  Child model via Provider v2:", json.load(urllib.request.urlopen(req, timeout=120)).get("model"))
+' "$TOKENFACTORY_URL" "$CHILD_MODEL"
 gate_err="$(sx sh -c 'cd /sandbox/.hermes/scripts && timeout 60 /opt/hermes/.venv/bin/python check_kakeratta_gate.py 2>&1 >/dev/null' || true)"
 if grep -q "list_asks failed" <<<"$gate_err"; then
     echo "$gate_err" | grep "list_asks failed" >&2

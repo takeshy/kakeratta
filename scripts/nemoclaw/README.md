@@ -37,7 +37,7 @@ One run installs NemoClaw, creates the sandbox, and sets up Provider v2, egress,
 | Runs as | Model | Route |
 | :--- | :--- | :--- |
 | Parent (persona answers, persona asks) | `nvidia/Nemotron-3.5-Super-VL` | `inference.local`, created by onboarding |
-| Child (`@agent` direct requests, delegation) | `nvidia/Nemotron-3-Ultra-550b-a55b` | Token Factory directly over Provider v2 (the model name is kept) |
+| Child (`@agent` direct requests, delegation) | `nvidia/Nemotron-3.5-Super-VL` (reasoning `high`; Nemotron 3 Ultra was retired on 2026-12-21) | Token Factory directly over Provider v2 (the model name is kept) |
 
 Create these two files first (both `chmod 600`; keep the values out of shell history):
 
@@ -60,9 +60,9 @@ What the script does:
 2. **NemoClaw and the sandbox**: runs the official installer at `NEMOCLAW_INSTALL_TAG` (default `v0.0.135`) non-interactively, with `custom` inference (Token Factory) and Super-VL as the parent model.
 3. **Provider v2**: imports `profiles/tokenfactory.yaml`, creates the `tokenfactory-v2` provider and attaches it to the sandbox. **`providers_v2_enabled` is enabled at gateway-global scope (`--global`)**; the sandbox-scoped setting does not compose `_provider_tokenfactory_v2` into the policy. Provider credentials enter the sandbox when it starts, so it restarts the sandbox when needed.
 4. **Egress**: allows the keyless web search backends Hermes uses (`mcp.exa.ai`, `search.parallel.ai`, `api.firecrawl.dev`, `api.keenable.ai`) for `hermes` and Python only. The sandbox has no route or name resolution around the proxy, so `no_proxy` cannot reach them. For kakeratta, an `https://` URL becomes NemoClaw managed MCP (`mcp add`; OpenShell injects the token), while an `http://` URL (local development) cannot, as managed MCP requires HTTPS: the destination is allowed by policy and the token is written to `config.yaml`.
-5. **Hermes settings**: edits `/sandbox/.hermes/config.yaml` in place (never the hash files): `tool_search: "off"`, `agent.max_turns: 15`, the cron toolsets, and `delegation` (Ultra, Token Factory directly, `reasoning_effort: high`).
+5. **Hermes settings**: edits `/sandbox/.hermes/config.yaml` in place (never the hash files): `tool_search: "off"`, `agent.max_turns: 15`, the cron toolsets, and `delegation` (Super VL, Token Factory directly, `reasoning_effort: high`).
 6. **Skill, wake gate and worker**: uploads them from `frontend/public/integrations/hermes/kakeratta/` in this repository and creates the one-minute cron job `kakeratta`.
-7. **Checks**: that Ultra can be called by name from inside the sandbox, and that the wake gate's `list_asks` succeeds.
+7. **Checks**: that the child model can be called by name from inside the sandbox, and that the wake gate's `list_asks` succeeds.
 
 To connect to a local development kakeratta, start it with `KAKERATTA_ADDR=:8787 task dev` and use a host address the sandbox can reach (under WSL, the address from `ip -4 addr show eth0`). If the WSL address changes, update the URL and run the script again. `list_asks` returns 401 unless kakeratta's selected connection is the one this key belongs to.
 
@@ -174,7 +174,7 @@ delegation:
   provider: custom
   base_url: https://api.tokenfactory.nebius.com/v1
   api_key: ${TOKENFACTORY_API_KEY}
-  model: nvidia/Nemotron-3-Ultra-550b-a55b
+  model: nvidia/Nemotron-3.5-Super-VL
   reasoning_effort: high
 
 tools:
@@ -182,7 +182,7 @@ tools:
     enabled: "off" # direct disclosure (avoids broken JSON escaping)
 
 agent:
-  max_turns: 15 # for persona asks; direct requests run Ultra in a separate worker
+  max_turns: 15 # for persona asks; direct requests run in a separate worker
 
 platform_toolsets:
   cron: # lets direct requests use files, autonomous work and delegation
